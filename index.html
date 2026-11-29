@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="ثبت وعده‌های غذایی و محاسبه کالری روزانه، بدون نیاز به ورود." />
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1129-4" />
-    <link rel="icon" href="./icon.svg?v=2026-1129-4" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1129-5" />
+    <link rel="icon" href="./icon.svg?v=2026-1129-5" type="image/svg+xml" />
     <title>ثبت غذا | کرفس</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1129-4" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1129-5" />
   </head>
   <body>
     <div class="app-shell">
@@ -46,7 +46,7 @@
             <div class="summary-copy">
               <span class="summary-kicker">کالری باقی‌مانده</span>
               <div class="remaining-value"><strong id="remainingCalories">۲۰۰۰</strong><span>کیلوکالری</span></div>
-              <div class="goal-caption">هدف روزانه <b id="goalCalories">۲۰۰۰</b></div>
+              <button id="editGoalButton" class="goal-caption" data-action="open-goal-settings" type="button" aria-label="تنظیم هدف کالری روزانه">هدف روزانه <b id="goalCalories">۲۰۰۰</b><span class="goal-edit-link">تغییر</span></button>
             </div>
             <div class="progress-ring" role="img" aria-label="پیشرفت مصرف کالری">
               <svg viewBox="0 0 104 104" aria-hidden="true">
@@ -79,6 +79,6 @@
     </div>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1129-4" defer></script>
+    <script src="./app.js?v=2026-1129-5" defer></script>
   </body>
 </html>

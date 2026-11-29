@@ -51,8 +51,10 @@ h1, h2, p { margin: 0; }
 .remaining-value { display: flex; align-items: baseline; gap: 7px; }
 .remaining-value strong { color: #303831; font-size: clamp(30px, 8vw, 40px); line-height: 1; letter-spacing: -1.4px; font-variant-numeric: tabular-nums; }
 .remaining-value span { color: var(--muted); font-size: 11px; }
-.goal-caption { color: #969c98; font-size: 11px; }
+.goal-caption { width: fit-content; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: #969c98; font: inherit; font-size: 11px; cursor: pointer; }
 .goal-caption b { color: #616a64; font-weight: 650; }
+.goal-edit-link { margin-inline-start: 2px; color: var(--green-dark); font-size: 10px; }
+.goal-caption:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; border-radius: 4px; }
 .progress-ring { width: 104px; height: 104px; position: relative; flex: 0 0 104px; }
 .progress-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .progress-ring circle { fill: none; stroke-width: 8; }

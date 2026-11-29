@@ -190,7 +190,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1129-4", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1129-5", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -348,12 +348,30 @@ function openQuickCalorie() {
       </div>
       <form id="quickCalorieForm" class="quick-calorie-form">
         <label class="custom-field">مقدار کالری<input name="calories" type="number" min="1" max="99999" step="1" required inputmode="numeric" placeholder="مثلا ۲۵۰" /></label>
+        <label class="custom-field">پروتئین، اختیاری (گرم)<input name="protein" type="number" min="0" max="9999" step="0.1" inputmode="decimal" placeholder="مثلا ۱۰" /></label>
         <label class="custom-field">یادداشت، اختیاری<input name="note" type="text" maxlength="60" placeholder="مثلا یک تکه شیرینی" /></label>
         <div class="quick-calorie-hint">این مقدار مستقیم به جمع کالری روز اضافه می‌شود.</div>
         <button class="primary-button" type="submit">ثبت در ${meal.title}</button>
       </form>
     </div>`;
   dialog.querySelector('input[name="calories"]')?.focus();
+}
+
+function openGoalSettings() {
+  dialog.innerHTML = `
+    <div class="sheet-content">
+      <div class="sheet-header">
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l9-9 3 3-9 9-4 1 1-4Z"/></svg></span><div><h2>هدف کالری روزانه</h2><p>کالری باقی‌مانده بر اساس این عدد محاسبه می‌شود</p></div></div>
+        <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+      </div>
+      <form id="dailyGoalForm" class="custom-form">
+        <label class="custom-field">هدف روزانه (کیلوکالری)<input name="goal" type="number" min="1" max="99999" step="1" required inputmode="numeric" value="${escapeHtml(state.goal)}" /></label>
+        <div class="quick-calorie-hint">این هدف برای همهٔ روزها ذخیره می‌شود و هر زمان می‌توانید تغییرش دهید.</div>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ذخیره هدف</button></div>
+      </form>
+    </div>`;
+  dialog.showModal();
+  dialog.querySelector('input[name="goal"]')?.focus();
 }
 
 function openPortion(food) {
@@ -470,6 +488,7 @@ document.addEventListener("click", async event => {
   if (action === "add-food") openPicker(target.dataset.meal);
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
+  if (action === "open-goal-settings") openGoalSettings();
   if (action === "open-custom") openCustomFoodForm();
   if (action === "back-to-picker") openPicker(activeMeal);
   if (action === "choose-food") {
@@ -529,11 +548,22 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("submit", event => {
+  if (event.target.id === "dailyGoalForm") {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    state.goal = Math.max(1, Math.min(99999, Math.round(asNumber(form.get("goal"), DEFAULT_GOAL))));
+    persist();
+    dialog.close();
+    renderDashboard();
+    showToast("هدف کالری روزانه ذخیره شد.");
+    return;
+  }
   if (event.target.id === "quickCalorieForm") {
     event.preventDefault();
     const form = new FormData(event.target);
     const calories = Math.max(1, Math.round(asNumber(form.get("calories"))));
     const note = String(form.get("note") || "").trim();
+    const protein = Math.round(Math.max(0, asNumber(form.get("protein"))) * 10) / 10;
     if (!state.entries[selectedDate]) state.entries[selectedDate] = [];
     state.entries[selectedDate].push({
       id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -543,7 +573,7 @@ document.addEventListener("submit", event => {
       amount: calories,
       unit: "کیلوکالری",
       calories,
-      protein: 0,
+      protein,
       carbs: 0,
       fat: 0,
       quickCalories: true,
@@ -614,7 +644,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1129-4").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1129-5").catch(() => {}));
 }
 
 renderDashboard();
