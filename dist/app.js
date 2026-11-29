@@ -2,6 +2,10 @@
 
 const API_BASE = "https://api.karafsapp.com/api/content";
 const STORAGE_KEY = "karafs-food-log-v1";
+const CATALOG_DB_NAME = "karafs-food-catalog-v1";
+const CATALOG_STORE_NAME = "catalog";
+const CATALOG_CACHE_KEY = "complete";
+const CATALOG_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 const DEFAULT_GOAL = 2000;
 const ringLength = 270.18;
 const numberFormat = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
@@ -86,8 +90,13 @@ let selectedDate = localDateKey(new Date());
 let categories = fallbackCategories.slice();
 let remoteFoods = [];
 let remoteLoaded = new Set();
+let remoteLoading = new Map();
 let apiUnavailable = false;
 let apiNeedsLogin = false;
+let remoteCategoriesLoaded = false;
+let catalogLoading = false;
+let catalogLoaded = false;
+let catalogSyncPromise = null;
 let activeMeal = "breakfast";
 let activeCategory = null;
 let activeTab = "all";
@@ -162,7 +171,7 @@ function renderDashboard() {
     const mealCalories = items.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
     const rows = items.map(item => `
       <div class="food-entry">
-        <div><div class="entry-name">${escapeHtml(item.name)}</div><span class="entry-amount">${formatNumber(item.amount)} ${escapeHtml(item.unit)}</span></div>
+        <div><div class="entry-name">${escapeHtml(item.name)}</div><span class="entry-amount">${item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></div>
         <strong class="entry-kcal">${formatNumber(item.calories)} کالری</strong>
         <button class="remove-entry" type="button" data-action="remove-entry" data-id="${escapeHtml(item.id)}" aria-label="حذف ${escapeHtml(item.name)}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>
@@ -218,15 +227,59 @@ async function fetchJson(url) {
   return response.json();
 }
 
+function openCatalogDatabase() {
+  return new Promise(resolve => {
+    if (!("indexedDB" in window)) return resolve(null);
+    const request = indexedDB.open(CATALOG_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(CATALOG_STORE_NAME)) db.createObjectStore(CATALOG_STORE_NAME);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+}
+
+async function readCachedCatalog() {
+  const db = await openCatalogDatabase();
+  if (!db) return null;
+  return new Promise(resolve => {
+    const request = db.transaction(CATALOG_STORE_NAME, "readonly").objectStore(CATALOG_STORE_NAME).get(CATALOG_CACHE_KEY);
+    request.onsuccess = () => { const result = request.result || null; db.close(); resolve(result); };
+    request.onerror = () => { db.close(); resolve(null); };
+  });
+}
+
+async function writeCachedCatalog() {
+  const db = await openCatalogDatabase();
+  if (!db) return false;
+  return new Promise(resolve => {
+    const transaction = db.transaction(CATALOG_STORE_NAME, "readwrite");
+    transaction.objectStore(CATALOG_STORE_NAME).put({
+      complete: true,
+      fetchedAt: Date.now(),
+      categories,
+      foods: remoteFoods,
+      categoryIds: categories.map(category => String(category.id)),
+    }, CATALOG_CACHE_KEY);
+    transaction.oncomplete = () => { db.close(); resolve(true); };
+    transaction.onerror = () => { db.close(); resolve(false); };
+    transaction.onabort = () => { db.close(); resolve(false); };
+  });
+}
+
 async function loadCategories() {
   try {
     const payload = await fetchJson(`${API_BASE}/foodCategory`);
     const rows = unwrapArray(payload);
-    const mapped = rows.map(row => ({
+    const mapped = rows.filter(row => row && typeof row === "object").map(row => ({
       id: String(firstValue(row, ["id", "foodCategoryId", "categoryId", "_id"])),
-      name: String(firstValue(row, ["name", "title", "foodCategoryName", "persianName", "label"])),
+      name: String(firstValue(row, ["name", "title", "foodCategoryName", "categoryName", "persianName", "label"])),
     })).filter(category => category.id && category.name);
-    if (mapped.length) categories = mapped;
+    if (mapped.length) {
+      categories = mapped;
+      remoteCategoriesLoaded = true;
+    } else apiUnavailable = true;
   } catch (_) {
     apiUnavailable = true;
   }
@@ -238,8 +291,8 @@ function mapRemoteFood(row, categoryId) {
   return {
     id: String(firstValue(row, ["id", "foodId", "_id"], `${categoryId}-${name}`)),
     name,
-    categoryId: String(firstValue(row, ["categoryId", "foodCategoryId"], categoryId)),
-    calories: asNumber(firstValue(row, ["caloriesPer100g", "caloriesPer100Gr", "caloriePer100Gram", "calories", "calorie", "kcal", "energy"])),
+    categoryId: String(categoryId),
+    calories: asNumber(firstValue(row, ["caloriesPer100g", "caloriesPer100Gr", "caloriePer100Gram", "calories", "calorie", "kcal", "energyKcal", "energy", "calorieValue"])),
     protein: asNumber(firstValue(row, ["protein", "proteinPer100g", "proteinGr"])),
     carbs: asNumber(firstValue(row, ["carbohydrates", "carbs", "carbohydrate", "carbohydratesPer100g"])),
     fat: asNumber(firstValue(row, ["fat", "fatPer100g", "fatGr"])),
@@ -252,21 +305,74 @@ function mapRemoteFood(row, categoryId) {
 async function loadFoodsForCategory(categoryId) {
   const key = String(categoryId);
   if (remoteLoaded.has(key)) return;
-  remoteLoaded.add(key);
-  try {
-    const url = new URL(`${API_BASE}/food/byCategory`);
-    url.searchParams.set("categoryId", key);
-    const payload = await fetchJson(url.toString());
-    const rows = unwrapArray(payload);
-    const mapped = rows.map(row => mapRemoteFood(row, key)).filter(Boolean);
-    remoteFoods = [...remoteFoods.filter(food => food.categoryId !== key), ...mapped];
-  } catch (_) {
-    apiUnavailable = true;
-  }
+  if (remoteLoading.has(key)) return remoteLoading.get(key);
+  const pending = (async () => {
+    try {
+      const url = new URL(`${API_BASE}/food/byCategory`);
+      url.searchParams.set("categoryId", key);
+      const payload = await fetchJson(url.toString());
+      const rows = unwrapArray(payload);
+      const mapped = rows.map(row => mapRemoteFood(row, key)).filter(Boolean);
+      remoteFoods = [...remoteFoods.filter(food => String(food.categoryId) !== key), ...mapped];
+      remoteLoaded.add(key);
+    } catch (_) {
+      apiUnavailable = true;
+    } finally {
+      remoteLoading.delete(key);
+    }
+  })();
+  remoteLoading.set(key, pending);
+  return pending;
 }
 
 async function loadAllRemoteFoods() {
-  await Promise.all(categories.map(category => loadFoodsForCategory(category.id)));
+  const queue = categories.filter(category => !remoteLoaded.has(String(category.id))).slice();
+  const workerCount = Math.min(4, queue.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (queue.length && !apiUnavailable) {
+      const category = queue.shift();
+      await loadFoodsForCategory(category.id);
+    }
+  }));
+}
+
+async function syncRemoteCatalog() {
+  if (catalogSyncPromise) return catalogSyncPromise;
+  catalogSyncPromise = (async () => {
+    catalogLoading = true;
+    updateCatalogNotice();
+    if (!apiUnavailable && !remoteCategoriesLoaded) await loadCategories();
+    if (!apiUnavailable && remoteCategoriesLoaded) await loadAllRemoteFoods();
+    const complete = remoteCategoriesLoaded && !apiUnavailable && categories.every(category => remoteLoaded.has(String(category.id)));
+    catalogLoaded = complete || (remoteFoods.length > 0 && catalogLoaded);
+    if (complete) await writeCachedCatalog();
+  })().catch(() => {
+    apiUnavailable = true;
+  }).finally(() => {
+    catalogLoading = false;
+    catalogSyncPromise = null;
+    updateCatalogNotice();
+    if (dialog.open && dialog.querySelector("#catalogContent")) renderCatalogContent();
+  });
+  return catalogSyncPromise;
+}
+
+async function initializeCatalog() {
+  const cached = await readCachedCatalog();
+  if (cached && Array.isArray(cached.categories) && Array.isArray(cached.foods)) {
+    if (cached.categories.length) {
+      categories = cached.categories;
+      remoteCategoriesLoaded = true;
+    }
+    remoteFoods = cached.foods;
+    remoteLoaded = new Set(Array.isArray(cached.categoryIds) ? cached.categoryIds.map(String) : []);
+    catalogLoaded = cached.complete === true;
+    const isFresh = catalogLoaded && Date.now() - Number(cached.fetchedAt || 0) < CATALOG_CACHE_MAX_AGE;
+    if (isFresh) return;
+    remoteLoaded = new Set();
+    remoteCategoriesLoaded = false;
+  }
+  await syncRemoteCatalog();
 }
 
 function allFoods() {
@@ -280,9 +386,23 @@ function foodCalories(food) {
 }
 
 function apiNoticeText() {
-  return apiNeedsLogin
-    ? "دریافت آنلاین فهرست کرفس به ورود نیاز دارد؛ برای استفاده بدون ورود، فهرست محلی آماده است."
-    : "بانک غذای آنلاین در دسترس نیست؛ فهرست محلی برای ثبت غذا آماده است.";
+  if (apiNeedsLogin) {
+    return remoteFoods.length
+      ? `اتصال تازه به فهرست کرفس نیازمند ورود است؛ ${formatNumber(remoteFoods.length)} غذای ذخیره‌شده حفظ شده است.`
+      : "دریافت آنلاین فهرست کرفس به ورود نیاز دارد؛ برای استفاده بدون ورود، فهرست محلی آماده است.";
+  }
+  if (catalogLoading) return `در حال دریافت همه‌ی غذاها از سرور؛ ${formatNumber(remoteFoods.length)} مورد دریافت شده است.`;
+  if (catalogLoaded) return `فهرست کامل ${formatNumber(remoteFoods.length)} غذای سرور روی این دستگاه ذخیره شد.`;
+  if (apiUnavailable) return "بانک غذای آنلاین در دسترس نیست؛ فهرست محلی برای ثبت غذا آماده است.";
+  if (remoteFoods.length) return `${formatNumber(remoteFoods.length)} غذای ذخیره‌شده آماده است؛ همگام‌سازی در پس‌زمینه ادامه دارد.`;
+  return "فهرست کامل غذاها به‌محض دسترسی به سرور دریافت می‌شود.";
+}
+
+function updateCatalogNotice() {
+  const notice = dialog.querySelector("#apiNotice");
+  if (!notice) return;
+  notice.className = `api-notice ${apiUnavailable ? "attention" : ""}`;
+  notice.textContent = apiNoticeText();
 }
 
 function foodRowsMarkup(foodList) {
@@ -348,12 +468,10 @@ function openPicker(mealId) {
     <div class="sheet-content">
       <div class="sheet-header">
         <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>افزودن ${meal.title}</h2><p>${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate))}</p></div></div>
-        <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
-      </div>
-      <div class="quick-actions">
-        <button class="quick-action" type="button" data-action="open-custom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>غذای شخصی</button>
-        <button class="quick-action" type="button" data-action="switch-tab" data-tab="favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>پرتکرار</button>
-        <button class="quick-action" type="button" data-action="switch-tab" data-tab="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>دسته‌بندی‌ها</button>
+        <div class="sheet-actions">
+          <button class="quick-calorie-button" type="button" data-action="open-quick-calorie" aria-label="ثبت سریع کالری"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>کالری سریع</span></button>
+          <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+        </div>
       </div>
       <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="foodSearch" class="search-input" type="search" placeholder="غذای مورد نظر خود را جست‌وجو کنید" autocomplete="off" /></label>
       <div class="food-tabs" role="tablist" aria-label="فهرست غذا">
@@ -361,12 +479,34 @@ function openPicker(mealId) {
         <button class="food-tab" type="button" role="tab" aria-selected="false" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
         <button class="food-tab" type="button" role="tab" aria-selected="false" data-action="switch-tab" data-tab="custom">شخصی</button>
       </div>
-      <div class="api-notice ${apiUnavailable ? "attention" : ""}" id="apiNotice">${apiUnavailable ? apiNoticeText() : "غذاها را از دسته‌بندی‌ها انتخاب کنید یا جست‌وجو کنید."}</div>
+      <div class="api-notice ${apiUnavailable ? "attention" : ""}" id="apiNotice">${apiNoticeText()}</div>
       <div id="catalogContent" class="catalog-content"></div>
       <button class="add-custom-button" type="button" data-action="open-custom">+ ثبت غذای جدید با کالری دلخواه</button>
     </div>`;
   renderCatalogContent();
   dialog.showModal();
+  if (!catalogLoaded && !catalogSyncPromise && !apiUnavailable) syncRemoteCatalog();
+}
+
+function openQuickCalorie() {
+  const meal = meals.find(item => item.id === activeMeal) || meals[0];
+  dialog.innerHTML = `
+    <div class="sheet-content">
+      <div class="sheet-header">
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg></span><div><h2>ثبت سریع کالری</h2><p>برای ${meal.title}</p></div></div>
+        <div class="sheet-actions">
+          <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت">‹</button>
+          <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+        </div>
+      </div>
+      <form id="quickCalorieForm" class="quick-calorie-form">
+        <label class="custom-field">مقدار کالری<input name="calories" type="number" min="1" max="99999" step="1" required inputmode="numeric" placeholder="مثلا ۲۵۰" /></label>
+        <label class="custom-field">یادداشت، اختیاری<input name="note" type="text" maxlength="60" placeholder="مثلا یک تکه شیرینی" /></label>
+        <div class="quick-calorie-hint">این مقدار مستقیم به جمع کالری روز اضافه می‌شود.</div>
+        <button class="primary-button" type="submit">ثبت در ${meal.title}</button>
+      </form>
+    </div>`;
+  dialog.querySelector('input[name="calories"]')?.focus();
 }
 
 function openPortion(food) {
@@ -482,6 +622,7 @@ document.addEventListener("click", async event => {
 
   if (action === "add-food") openPicker(target.dataset.meal);
   if (action === "close-dialog") closeDialog();
+  if (action === "open-quick-calorie") openQuickCalorie();
   if (action === "open-custom") openCustomFoodForm();
   if (action === "back-to-picker") openPicker(activeMeal);
   if (action === "choose-food") {
@@ -533,8 +674,8 @@ document.addEventListener("click", async event => {
 document.addEventListener("input", event => {
   if (event.target.id === "foodSearch") {
     renderCatalogContent();
-    if (event.target.value.trim().length >= 2) {
-      loadAllRemoteFoods().then(() => {
+    if (event.target.value.trim().length >= 2 && !apiUnavailable && !catalogLoaded) {
+      syncRemoteCatalog().then(() => {
         if (dialog.open && dialog.querySelector("#foodSearch")) renderCatalogContent();
       });
     }
@@ -547,6 +688,32 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("submit", event => {
+  if (event.target.id === "quickCalorieForm") {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const calories = Math.max(1, Math.round(asNumber(form.get("calories"))));
+    const note = String(form.get("note") || "").trim();
+    if (!state.entries[selectedDate]) state.entries[selectedDate] = [];
+    state.entries[selectedDate].push({
+      id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      foodId: "quick-calories",
+      name: note || "کالری سریع",
+      mealId: activeMeal,
+      amount: calories,
+      unit: "کیلوکالری",
+      calories,
+      protein: 0,
+      carbs: 0,
+      fat: 0,
+      quickCalories: true,
+      createdAt: new Date().toISOString(),
+    });
+    persist();
+    dialog.close();
+    renderDashboard();
+    showToast("کالری به وعده اضافه شد.");
+    return;
+  }
   if (event.target.id !== "customFoodForm") return;
   event.preventDefault();
   const form = new FormData(event.target);
@@ -606,10 +773,10 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1129-2").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1129-3").catch(() => {}));
 }
 
 renderDashboard();
-loadCategories().then(() => {
+initializeCatalog().then(() => {
   if (dialog.open && dialog.querySelector("#catalogContent")) renderCatalogContent();
 });
