@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="ثبت وعده‌های غذایی و محاسبه کالری روزانه، بدون نیاز به ورود." />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1129-2" />
+    <link rel="icon" href="./icon.svg?v=2026-1129-2" type="image/svg+xml" />
+    <title>ثبت غذا | کرفس</title>
+    <link rel="stylesheet" href="./styles.css?v=2026-1129-2" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-mark" aria-label="کرفس">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M21.5 31.5c-8.4 0-13-5.5-13-12.1 0-5.9 4.1-10 9.8-10.2 1.1-3.4 4-5.8 8.3-6.4-1.5 4.2-1.1 7.5 1.1 10.1 4.7 5.5 1.1 18.6-6.2 18.6Z" fill="currentColor"/><path d="M14.5 25.5c3.1-5.1 7-9 12.4-12.2" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2"/></svg>
+        </div>
+        <div class="topbar-title">
+          <span class="topbar-caption">دفتر روزانه</span>
+          <h1>ثبت غذا</h1>
+        </div>
+        <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+          <span>نصب</span>
+        </button>
+      </header>
+
+      <main>
+        <div class="date-switcher" aria-label="انتخاب روز">
+          <button class="icon-button date-arrow" id="nextDay" type="button" aria-label="روز بعد">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <div class="date-labels">
+            <strong id="selectedDate">امروز</strong>
+            <span id="dateCaption"></span>
+          </div>
+          <button class="icon-button date-arrow" id="previousDay" type="button" aria-label="روز قبل">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="goToday" class="today-button" type="button" hidden>امروز</button>
+        </div>
+
+        <section class="summary-card" aria-label="خلاصه کالری روزانه">
+          <div class="summary-main">
+            <div class="summary-copy">
+              <span class="summary-kicker">کالری باقی‌مانده</span>
+              <div class="remaining-value"><strong id="remainingCalories">۲۰۰۰</strong><span>کیلوکالری</span></div>
+              <div class="goal-caption">هدف روزانه <b id="goalCalories">۲۰۰۰</b></div>
+            </div>
+            <div class="progress-ring" role="img" aria-label="پیشرفت مصرف کالری">
+              <svg viewBox="0 0 104 104" aria-hidden="true">
+                <circle class="ring-track" cx="52" cy="52" r="43" />
+                <circle class="ring-value" id="ringValue" cx="52" cy="52" r="43" />
+              </svg>
+              <div class="ring-center"><strong id="consumedCalories">۰</strong><span>مصرف‌شده</span></div>
+            </div>
+          </div>
+          <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
+          <div class="summary-footer"><span>کالری دریافتی</span><strong><span id="footerCalories">۰</span> از <span id="footerGoal">۲۰۰۰</span></strong></div>
+          <div class="macro-grid" aria-label="درشت‌مغذی‌ها">
+            <div class="macro-item"><span class="macro-dot protein-dot"></span><span>پروتئین</span><strong><span id="proteinTotal">۰</span><small>گرم</small></strong></div>
+            <div class="macro-item"><span class="macro-dot carb-dot"></span><span>کربوهیدرات</span><strong><span id="carbsTotal">۰</span><small>گرم</small></strong></div>
+            <div class="macro-item"><span class="macro-dot fat-dot"></span><span>چربی</span><strong><span id="fatTotal">۰</span><small>گرم</small></strong></div>
+          </div>
+        </section>
+
+        <div class="section-heading">
+          <div><span class="section-kicker">وعده‌های امروز</span><h2>غذاهای ثبت‌شده</h2></div>
+          <span class="meal-count" id="mealCount">۰ وعده</span>
+        </div>
+        <section id="mealList" class="meal-list" aria-label="وعده‌های غذایی"></section>
+
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          ثبت‌ها فقط در همین مرورگر ذخیره می‌شوند.
+        </p>
+      </main>
+    </div>
+
+    <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
+    <script src="./app.js?v=2026-1129-2" defer></script>
+  </body>
+</html>
