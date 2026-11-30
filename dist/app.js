@@ -198,7 +198,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-4", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-5", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -537,6 +537,28 @@ function downloadBackup() {
   showToast("فایل پشتیبان آماده شد.");
 }
 
+async function shareApp() {
+  const url = new URL("./", window.location.href).href;
+  const message = "سه لری؛ ابزار سادهٔ ثبت غذا و پیگیری کالری و پروتئین روزانه، بدون نیاز به حساب کاربری.";
+  const shareData = { title: "سه لری", text: message, url };
+  const clipboardText = `${message}\n${url}`;
+  setDrawerOpen(false);
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(clipboardText);
+    showToast("معرفی و لینک برنامه کپی شد.");
+  } catch (_) {
+    window.prompt("معرفی و لینک برنامه را کپی کنید:", clipboardText);
+  }
+}
+
 function restoreBackup(payload) {
   if (!payload || payload.app !== "seh-lari" || payload.version !== 1 || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
@@ -606,6 +628,7 @@ document.addEventListener("click", async event => {
   if (action === "close-drawer") setDrawerOpen(false);
   if (action === "backup-data") downloadBackup();
   if (action === "restore-data") restoreFileInput?.click();
+  if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
@@ -788,7 +811,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-4").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-5").catch(() => {}));
 }
 
 renderDashboard();

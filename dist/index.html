@@ -6,16 +6,16 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-title" content="سه لری" />
     <meta name="description" content="سه لری؛ ثبت وعده‌های غذایی و محاسبه کالری روزانه." />
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-4" />
-    <link rel="icon" href="./icon.svg?v=2026-1130-4" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-5" />
+    <link rel="icon" href="./icon.svg?v=2026-1130-5" type="image/svg+xml" />
     <title>سه لری</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1130-4" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1130-5" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <button id="appMenuButton" class="brand-mark" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-          <img src="./icon.svg?v=2026-1130-4" alt="" />
+          <img src="./icon.svg?v=2026-1130-5" alt="" />
         </button>
         <div class="topbar-title">
           <span class="topbar-caption">ثبت غذا</span>
@@ -95,12 +95,16 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
           <span class="drawer-action-copy"><strong>بازیابی از فایل</strong><small>اطلاعات این بخش‌ها با فایل جایگزین می‌شود</small></span>
         </button>
+        <button class="drawer-action" type="button" data-action="share-app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
+          <span class="drawer-action-copy"><strong>اشتراک‌گذاری سه لری</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
+        </button>
       </div>
       <input id="restoreFileInput" type="file" accept=".json,application/json" hidden />
       <p class="drawer-note">روزهای دیگر و هدف کالری در این پشتیبان‌گیری تغییر نمی‌کنند.</p>
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1130-4" defer></script>
+    <script src="./app.js?v=2026-1130-5" defer></script>
   </body>
 </html>
