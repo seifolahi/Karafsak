@@ -190,7 +190,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-1", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-2", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -377,7 +377,7 @@ function openGoalSettings() {
 function openPortion(food) {
   selectedFood = food;
   const usesItem = food.unit && food.unit !== "گرم";
-  const initialAmount = usesItem ? 1 : 100;
+  const initialAmount = usesItem ? 1 : "";
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
@@ -388,9 +388,9 @@ function openPortion(food) {
         <div class="selected-food"><h3>${escapeHtml(food.name)}</h3><p>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</p></div>
         <label class="portion-label" for="portionAmount">میزان مصرف</label>
         <div class="portion-controls">
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" aria-label="کم کردن">−</button>
-          <input id="portionAmount" class="portion-input" type="number" min="0.1" step="${usesItem ? "1" : "10"}" value="${initialAmount}" inputmode="decimal" />
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" aria-label="زیاد کردن">+</button>
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="${usesItem ? 1 : 10}" aria-label="کم کردن">−</button>
+          <input id="portionAmount" class="portion-input" type="number" min="0" step="1" value="${initialAmount}" placeholder="۰" inputmode="decimal" />
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="${usesItem ? 1 : 10}" aria-label="زیاد کردن">+</button>
         </div>
         <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
           <option value="g" ${usesItem ? "" : "selected"}>گرم</option>
@@ -418,7 +418,12 @@ function updatePortionPreview() {
 
 function addSelectedFood() {
   if (!selectedFood) return;
-  const amount = Math.max(0.1, asNumber(dialog.querySelector("#portionAmount")?.value, 100));
+  const amount = asNumber(dialog.querySelector("#portionAmount")?.value, 0);
+  if (amount <= 0) {
+    showToast("مقدار مصرف را وارد کنید.");
+    dialog.querySelector("#portionAmount")?.focus();
+    return;
+  }
   const unitMode = dialog.querySelector("#portionUnit")?.value || "g";
   const grams = unitMode === "unit" ? amount * (Number(selectedFood.gramsPerUnit) || 1) : amount;
   const factor = grams / 100;
@@ -523,8 +528,9 @@ document.addEventListener("click", async event => {
   if (action === "adjust-portion") {
     const input = dialog.querySelector("#portionAmount");
     if (!input) return;
-    const step = Number(input.step) || 1;
-    input.value = String(Math.max(Number(input.min) || .1, asNumber(input.value) + Number(target.dataset.delta) * step));
+    const step = Number(target.dataset.step) || 10;
+    const nextAmount = Math.max(0, asNumber(input.value) + Number(target.dataset.delta) * step);
+    input.value = nextAmount === 0 ? "" : String(nextAmount);
     updatePortionPreview();
   }
   if (action === "save-food-entry") addSelectedFood();
@@ -644,7 +650,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-1").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-2").catch(() => {}));
 }
 
 renderDashboard();
