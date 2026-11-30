@@ -104,6 +104,8 @@ const drawer = document.getElementById("appDrawer");
 const drawerBackdrop = document.getElementById("drawerBackdrop");
 const restoreFileInput = document.getElementById("restoreFileInput");
 let drawerCloseTimer = 0;
+let swipeGesture = null;
+let suppressEntryClickUntil = 0;
 
 function localDateKey(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -218,11 +220,11 @@ function renderDashboard() {
     const mealCalories = items.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
     const mealProtein = items.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
     const rows = items.map(item => `
-      <div class="food-entry">
-        <div><div class="entry-name">${escapeHtml(item.name)}</div><span class="entry-amount">${item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></div>
-        <strong class="entry-kcal">${formatNumber(item.calories)} کالری</strong>
-        <button class="remove-entry" type="button" data-action="remove-entry" data-id="${escapeHtml(item.id)}" aria-label="حذف ${escapeHtml(item.name)}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>
+      <div class="food-entry-shell">
+        <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
+        <button class="food-entry" type="button" data-action="edit-entry" data-id="${escapeHtml(item.id)}" aria-label="ویرایش ${escapeHtml(item.name)}">
+          <span class="entry-copy"><span class="entry-name">${escapeHtml(item.name)}</span><span class="entry-amount">${item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></span>
+          <strong class="entry-kcal">${formatNumber(item.calories)} کالری</strong>
         </button>
       </div>`).join("");
     return `
@@ -246,7 +248,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-11", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-12", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -508,6 +510,51 @@ function addSelectedFood() {
   showToast("غذا به وعده اضافه شد.");
 }
 
+function openEditEntry(entryId) {
+  const entry = entriesForSelectedDate().find(item => String(item.id) === String(entryId));
+  if (!entry) return;
+  selectedFood = null;
+  const quick = entry.quickCalories === true;
+  const meal = meals.find(item => item.id === entry.mealId) || meals[0];
+  dialog.innerHTML = `
+    <div class="sheet-content">
+      <div class="sheet-header">
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>ویرایش ${quick ? "ثبت سریع" : "غذا"}</h2><p>وعدهٔ ${meal.title}</p></div></div>
+        <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+      </div>
+      <form id="editFoodForm" class="custom-form" data-entry-id="${escapeHtml(entry.id)}" data-original-amount="${escapeHtml(entry.amount)}" data-original-calories="${escapeHtml(entry.calories)}" data-original-protein="${escapeHtml(entry.protein)}" data-original-carbs="${escapeHtml(entry.carbs)}" data-original-fat="${escapeHtml(entry.fat)}">
+        <label class="custom-field">نام غذا<input name="name" type="text" maxlength="100" required value="${escapeHtml(entry.name)}" /></label>
+        ${quick ? "" : `<label class="custom-field">مقدار مصرف (${escapeHtml(entry.unit || "گرم")})<input name="amount" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(entry.amount)}" /></label>
+          <div class="quick-calorie-hint">با تغییر مقدار، کالری و درشت‌مغذی‌ها متناسب تنظیم می‌شوند؛ بعد می‌توانید هرکدام را دستی اصلاح کنید.</div>`}
+        <label class="custom-field">کالری کل<input name="calories" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(entry.calories)}" /></label>
+        <div class="custom-macros">
+          <label class="custom-field">پروتئین (گرم)<input name="protein" type="text" data-numeric-input inputmode="decimal" value="${escapeHtml(entry.protein || 0)}" /></label>
+          <label class="custom-field">کربوهیدرات (گرم)<input name="carbs" type="text" data-numeric-input inputmode="decimal" value="${escapeHtml(entry.carbs || 0)}" /></label>
+          <label class="custom-field">چربی (گرم)<input name="fat" type="text" data-numeric-input inputmode="decimal" value="${escapeHtml(entry.fat || 0)}" /></label>
+        </div>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ذخیره تغییرات</button></div>
+      </form>
+    </div>`;
+  dialog.showModal();
+  dialog.querySelector('input[name="name"]')?.focus();
+}
+
+function updateEditEntryNutrition() {
+  const form = dialog.querySelector("#editFoodForm");
+  const amountInput = form?.elements.namedItem("amount");
+  if (!form || !amountInput) return;
+  const originalAmount = asNumber(form.dataset.originalAmount);
+  if (originalAmount <= 0) return;
+  const factor = Math.max(0, asNumber(amountInput.value)) / originalAmount;
+  for (const name of ["calories", "protein", "carbs", "fat"]) {
+    const input = form.elements.namedItem(name);
+    const originalValue = asNumber(form.dataset[`original${name[0].toUpperCase()}${name.slice(1)}`]);
+    const precision = name === "calories" ? 0 : 1;
+    const scale = 10 ** precision;
+    input.value = String(Math.round(originalValue * factor * scale) / scale);
+  }
+}
+
 function openCustomFoodForm() {
   dialog.innerHTML = `
     <div class="sheet-content">
@@ -683,15 +730,99 @@ function restoreBackup(payload) {
   return true;
 }
 
-function showToast(message) {
+function removeEntry(entryId) {
+  const date = selectedDate;
+  const entries = Array.isArray(state.entries[date]) ? [...state.entries[date]] : [];
+  const index = entries.findIndex(entry => String(entry.id) === String(entryId));
+  if (index < 0) return;
+  const [removed] = entries.splice(index, 1);
+  state.entries[date] = entries;
+  persist();
+  renderDashboard();
+  showToast("غذا حذف شد.", {
+    label: "واگرد",
+    onClick: () => {
+      const restored = Array.isArray(state.entries[date]) ? [...state.entries[date]] : [];
+      restored.splice(Math.min(index, restored.length), 0, removed);
+      state.entries[date] = restored;
+      persist();
+      renderDashboard();
+      showToast("غذا بازگردانده شد.");
+    },
+  });
+}
+
+function showToast(message, action = null) {
   document.querySelector(".toast")?.remove();
   const toast = document.createElement("div");
-  toast.className = "toast";
+  toast.className = `toast${action ? " toast-with-action" : ""}`;
   toast.setAttribute("role", "status");
-  toast.textContent = message;
+  const text = document.createElement("span");
+  text.textContent = message;
+  toast.appendChild(text);
+  if (action?.label && typeof action.onClick === "function") {
+    const button = document.createElement("button");
+    button.className = "toast-action";
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      toast.remove();
+      action.onClick();
+    });
+    toast.appendChild(button);
+  }
   document.body.appendChild(toast);
-  window.setTimeout(() => toast.remove(), 2400);
+  window.setTimeout(() => toast.remove(), action ? 5000 : 2400);
 }
+
+document.addEventListener("pointerdown", event => {
+  const row = event.target.closest?.(".food-entry[data-action='edit-entry']");
+  if (!row || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+  swipeGesture = { row, id: row.dataset.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deltaX: 0, horizontal: false, vertical: false };
+  try { row.setPointerCapture(event.pointerId); } catch (_) {}
+}, { passive: true });
+
+document.addEventListener("pointermove", event => {
+  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
+  const gesture = swipeGesture;
+  const deltaX = event.clientX - gesture.startX;
+  const deltaY = event.clientY - gesture.startY;
+  if (!gesture.horizontal && !gesture.vertical && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+    if (Math.abs(deltaX) > Math.abs(deltaY) * 1.2) gesture.horizontal = true;
+    else if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) gesture.vertical = true;
+  }
+  if (!gesture.horizontal) return;
+  if (event.cancelable) event.preventDefault();
+  gesture.deltaX = deltaX;
+  gesture.row.classList.add("swiping");
+  const shell = gesture.row.parentElement;
+  shell?.classList.add("swipe-delete-visible");
+  shell?.classList.toggle("swipe-left", deltaX < 0);
+  shell?.classList.toggle("swipe-right", deltaX > 0);
+  const limit = Math.max(88, Math.min(150, gesture.row.offsetWidth * 0.65));
+  gesture.row.style.transform = `translateX(${Math.max(-limit, Math.min(limit, deltaX))}px)`;
+}, { passive: false });
+
+document.addEventListener("pointerup", event => {
+  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
+  const gesture = swipeGesture;
+  swipeGesture = null;
+  gesture.row.classList.remove("swiping");
+  gesture.row.parentElement?.classList.remove("swipe-delete-visible", "swipe-left", "swipe-right");
+  gesture.row.style.transform = "";
+  if (!gesture.horizontal) return;
+  suppressEntryClickUntil = Date.now() + 450;
+  const threshold = Math.min(120, Math.max(88, gesture.row.offsetWidth * 0.28));
+  if (Math.abs(gesture.deltaX) >= threshold) removeEntry(gesture.id);
+});
+
+document.addEventListener("pointercancel", event => {
+  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
+  swipeGesture.row.classList.remove("swiping");
+  swipeGesture.row.parentElement?.classList.remove("swipe-delete-visible", "swipe-left", "swipe-right");
+  swipeGesture.row.style.transform = "";
+  swipeGesture = null;
+});
 
 document.addEventListener("click", async event => {
   const target = event.target.closest("[data-action]");
@@ -704,6 +835,10 @@ document.addEventListener("click", async event => {
   if (action === "restore-data") restoreFileInput?.click();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
+  if (action === "edit-entry") {
+    if (Date.now() < suppressEntryClickUntil) return;
+    openEditEntry(target.dataset.id);
+  }
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
   if (action === "open-goal-settings") openGoalSettings();
@@ -753,12 +888,6 @@ document.addEventListener("click", async event => {
     updatePortionPreview();
   }
   if (action === "save-food-entry") addSelectedFood();
-  if (action === "remove-entry") {
-    state.entries[selectedDate] = entriesForSelectedDate().filter(entry => String(entry.id) !== String(target.dataset.id));
-    persist();
-    renderDashboard();
-    showToast("غذا از وعده حذف شد.");
-  }
 });
 
 restoreFileInput?.addEventListener("change", async event => {
@@ -792,6 +921,7 @@ const preventBrowserZoom = event => {
 
 document.addEventListener("input", event => {
   normalizeInputValue(event.target);
+  if (event.target.name === "amount" && event.target.form?.id === "editFoodForm") updateEditEntryNutrition();
   if (event.target.id === "foodSearch") {
     renderCatalogContent();
   }
@@ -803,6 +933,32 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("submit", event => {
+  if (event.target.id === "editFoodForm") {
+    event.preventDefault();
+    const form = event.target;
+    const entry = entriesForSelectedDate().find(item => String(item.id) === String(form.dataset.entryId));
+    if (!entry) return;
+    const values = new FormData(form);
+    const name = String(values.get("name") || "").trim();
+    const calories = Math.max(0, Math.round(asNumber(values.get("calories"))));
+    const amount = entry.quickCalories ? calories : Math.max(0, asNumber(values.get("amount")));
+    if (!name || (!entry.quickCalories && amount <= 0) || (entry.quickCalories && calories <= 0)) {
+      showToast("نام، مقدار و کالری را بررسی کنید.");
+      return;
+    }
+    entry.name = name;
+    entry.amount = amount;
+    entry.calories = calories;
+    entry.protein = Math.round(Math.max(0, asNumber(values.get("protein"))) * 10) / 10;
+    entry.carbs = Math.round(Math.max(0, asNumber(values.get("carbs"))) * 10) / 10;
+    entry.fat = Math.round(Math.max(0, asNumber(values.get("fat"))) * 10) / 10;
+    entry.updatedAt = new Date().toISOString();
+    persist();
+    dialog.close();
+    renderDashboard();
+    showToast("تغییرات غذا ذخیره شد.");
+    return;
+  }
   if (event.target.id === "dailyGoalForm") {
     event.preventDefault();
     const form = new FormData(event.target);
@@ -902,7 +1058,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-11").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-12").catch(() => {}));
 }
 
 renderDashboard();
