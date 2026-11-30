@@ -121,6 +121,24 @@ function asNumber(value, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function normalizeDigits(value, numericInput = false) {
+  const normalized = String(value).replace(/[۰-۹٠-٩]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code - (code >= 0x06f0 ? 0x06f0 : 0x0660));
+  });
+  return numericInput ? normalized.replace(/٫/g, ".").replace(/٬/g, "") : normalized;
+}
+
+function normalizeInputValue(input) {
+  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) || input.type === "file") return;
+  const value = normalizeDigits(input.value, input.hasAttribute("data-numeric-input"));
+  if (value === input.value) return;
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  input.value = value;
+  if (start !== null && end !== null) input.setSelectionRange(start, end);
+}
+
 function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { showToast("ذخیره‌سازی در این مرورگر در دسترس نیست."); }
 }
@@ -198,7 +216,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-8", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-9", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -355,8 +373,8 @@ function openQuickCalorie() {
         </div>
       </div>
       <form id="quickCalorieForm" class="quick-calorie-form">
-        <label class="custom-field">مقدار کالری<input name="calories" type="number" min="1" max="99999" step="1" required inputmode="numeric" placeholder="مثلا ۲۵۰" /></label>
-        <label class="custom-field">پروتئین، اختیاری (گرم)<input name="protein" type="number" min="0" max="9999" step="0.1" inputmode="decimal" placeholder="مثلا ۱۰" /></label>
+        <label class="custom-field">مقدار کالری<input name="calories" type="text" data-numeric-input required inputmode="numeric" placeholder="مثلا ۲۵۰" /></label>
+        <label class="custom-field">پروتئین، اختیاری (گرم)<input name="protein" type="text" data-numeric-input inputmode="decimal" placeholder="مثلا ۱۰" /></label>
         <label class="custom-field">یادداشت، اختیاری<input name="note" type="text" maxlength="60" placeholder="مثلا یک تکه شیرینی" /></label>
         <div class="quick-calorie-hint">این مقدار مستقیم به جمع کالری روز اضافه می‌شود.</div>
         <button class="primary-button" type="submit">ثبت در ${meal.title}</button>
@@ -373,7 +391,7 @@ function openGoalSettings() {
         <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
       </div>
       <form id="dailyGoalForm" class="custom-form">
-        <label class="custom-field">هدف روزانه (کیلوکالری)<input name="goal" type="number" min="1" max="99999" step="1" required inputmode="numeric" value="${escapeHtml(state.goal)}" /></label>
+        <label class="custom-field">هدف روزانه (کیلوکالری)<input name="goal" type="text" data-numeric-input required inputmode="numeric" value="${escapeHtml(state.goal)}" /></label>
         <div class="quick-calorie-hint">این هدف برای همهٔ روزها ذخیره می‌شود و هر زمان می‌توانید تغییرش دهید.</div>
         <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ذخیره هدف</button></div>
       </form>
@@ -397,7 +415,7 @@ function openPortion(food) {
         <label class="portion-label" for="portionAmount">میزان مصرف</label>
         <div class="portion-controls">
           <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="${usesItem ? 1 : 10}" aria-label="کم کردن">−</button>
-          <input id="portionAmount" class="portion-input" type="number" min="0" step="1" value="${initialAmount}" placeholder="۰" inputmode="decimal" />
+          <input id="portionAmount" class="portion-input" type="text" data-numeric-input value="${initialAmount}" placeholder="۰" inputmode="decimal" />
           <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="${usesItem ? 1 : 10}" aria-label="زیاد کردن">+</button>
         </div>
         <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
@@ -466,11 +484,11 @@ function openCustomFoodForm() {
       </div>
       <form id="customFoodForm" class="custom-form">
         <label class="custom-field">نام غذا<input name="name" type="text" maxlength="60" required placeholder="مثلا: خوراک خانگی" /></label>
-        <label class="custom-field">کالری در ۱۰۰ گرم<input name="calories" type="number" min="0" step="1" required inputmode="decimal" placeholder="مثلا: ۱۸۰" /></label>
+        <label class="custom-field">کالری در ۱۰۰ گرم<input name="calories" type="text" data-numeric-input required inputmode="decimal" placeholder="مثلا: ۱۸۰" /></label>
         <div class="custom-macros">
-          <label class="custom-field">پروتئین<input name="protein" type="number" min="0" step="0.1" inputmode="decimal" placeholder="گرم" /></label>
-          <label class="custom-field">کربوهیدرات<input name="carbs" type="number" min="0" step="0.1" inputmode="decimal" placeholder="گرم" /></label>
-          <label class="custom-field">چربی<input name="fat" type="number" min="0" step="0.1" inputmode="decimal" placeholder="گرم" /></label>
+          <label class="custom-field">پروتئین<input name="protein" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
+          <label class="custom-field">کربوهیدرات<input name="carbs" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
+          <label class="custom-field">چربی<input name="fat" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
         </div>
         <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="back-to-picker">بازگشت</button><button class="primary-button" type="submit">ادامه</button></div>
       </form>
@@ -718,6 +736,7 @@ const preventBrowserZoom = event => {
 });
 
 document.addEventListener("input", event => {
+  normalizeInputValue(event.target);
   if (event.target.id === "foodSearch") {
     renderCatalogContent();
   }
@@ -742,9 +761,9 @@ document.addEventListener("submit", event => {
   if (event.target.id === "quickCalorieForm") {
     event.preventDefault();
     const form = new FormData(event.target);
-    const calories = Math.max(1, Math.round(asNumber(form.get("calories"))));
+    const calories = Math.max(1, Math.min(99999, Math.round(asNumber(form.get("calories")))));
     const note = String(form.get("note") || "").trim();
-    const protein = Math.round(Math.max(0, asNumber(form.get("protein"))) * 10) / 10;
+    const protein = Math.round(Math.min(9999, Math.max(0, asNumber(form.get("protein")))) * 10) / 10;
     if (!state.entries[selectedDate]) state.entries[selectedDate] = [];
     state.entries[selectedDate].push({
       id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -773,10 +792,10 @@ document.addEventListener("submit", event => {
     id: `custom-${Date.now()}`,
     name: String(form.get("name") || "").trim(),
     categoryId: "custom",
-    calories: asNumber(form.get("calories")),
-    protein: asNumber(form.get("protein")),
-    carbs: asNumber(form.get("carbs")),
-    fat: asNumber(form.get("fat")),
+    calories: Math.max(0, asNumber(form.get("calories"))),
+    protein: Math.max(0, asNumber(form.get("protein"))),
+    carbs: Math.max(0, asNumber(form.get("carbs"))),
+    fat: Math.max(0, asNumber(form.get("fat"))),
     unit: "گرم",
     gramsPerUnit: 1,
     custom: true,
@@ -825,7 +844,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-8").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-9").catch(() => {}));
 }
 
 renderDashboard();
