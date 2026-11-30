@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "سه لری",
-  "short_name": "سه لری",
-  "description": "ثبت غذا و کالری روزانه در سه لری",
+  "name": "کرفسک",
+  "short_name": "کرفسک",
+  "description": "ثبت غذا و کالری روزانه در کرفسک",
   "lang": "fa-IR",
   "dir": "rtl",
   "start_url": "./",
@@ -13,7 +13,7 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./icon.svg?v=2026-1130-15",
+      "src": "./icon.svg?v=2026-1130-19",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

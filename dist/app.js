@@ -1,8 +1,8 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۲.۱";
-const THEME_STORAGE_KEY = "seh-lari-theme";
+const APP_VERSION = "۱.۲.۲";
+const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
 const DEFAULT_CARBS_GOAL = 250;
@@ -279,7 +279,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-18", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-19", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -651,7 +651,7 @@ function setDrawerOpen(open) {
 function downloadBackup() {
   const today = localDateKey(new Date());
   const payload = {
-    app: "seh-lari",
+    app: "karafsak",
     version: 4,
     day: today,
     goal: Number(state.goal) || DEFAULT_GOAL,
@@ -667,7 +667,7 @@ function downloadBackup() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `seh-lari-backup-${today}.json`;
+  link.download = `karafsak-backup-${today}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -677,8 +677,8 @@ function downloadBackup() {
 
 async function shareApp() {
   const url = new URL("./", window.location.href).href;
-  const message = "سه لری؛ ابزار سادهٔ ثبت غذا و پیگیری کالری، پروتئین، کربوهیدرات و چربی روزانه، بدون نیاز به حساب کاربری.";
-  const shareData = { title: "سه لری", text: message, url };
+  const message = "کرفسک؛ ابزار سادهٔ ثبت غذا و پیگیری کالری، پروتئین، کربوهیدرات و چربی روزانه، بدون نیاز به حساب کاربری.";
+  const shareData = { title: "کرفسک", text: message, url };
   const clipboardText = `${message}\n${url}`;
   setDrawerOpen(false);
   if (navigator.share) {
@@ -707,7 +707,8 @@ function restoreBackup(payload) {
   const hasBackupCarbsGoal = Number.isFinite(backupCarbsGoalValue) && backupCarbsGoalValue > 0;
   const backupFatGoalValue = Number(payload?.fatGoal);
   const hasBackupFatGoal = Number.isFinite(backupFatGoalValue) && backupFatGoalValue > 0;
-  if (!payload || payload.app !== "seh-lari" || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version === 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  const supportedApp = payload?.app === "karafsak" || payload?.app === "seh-lari";
+  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version === 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
@@ -1129,7 +1130,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-18").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-19").catch(() => {}));
 }
 
 applyTheme(activeTheme);

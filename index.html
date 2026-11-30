@@ -4,22 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="apple-mobile-web-app-title" content="سه لری" />
-    <meta name="description" content="سه لری؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
-    <script>try { document.documentElement.dataset.theme = localStorage.getItem("seh-lari-theme") === "dark" ? "dark" : "light"; } catch (_) {}</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-18" />
-    <link rel="icon" href="./icon.svg?v=2026-1130-18" type="image/svg+xml" />
-    <title>سه لری</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1130-18" />
+    <meta name="apple-mobile-web-app-title" content="کرفسک" />
+    <meta name="description" content="کرفسک؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
+    <script>try { const savedTheme = localStorage.getItem("karafsak-theme") ?? localStorage.getItem("seh-lari-theme"); if (savedTheme && !localStorage.getItem("karafsak-theme")) localStorage.setItem("karafsak-theme", savedTheme); document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light"; } catch (_) {}</script>
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-19" />
+    <link rel="icon" href="./icon.svg?v=2026-1130-19" type="image/svg+xml" />
+    <title>کرفسک</title>
+    <link rel="stylesheet" href="./styles.css?v=2026-1130-19" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <button id="appMenuButton" class="brand-mark" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-          <img src="./icon.svg?v=2026-1130-18" alt="" />
+          <img src="./icon.svg?v=2026-1130-19" alt="" />
         </button>
         <div class="topbar-title">
-          <h1>سه لری</h1>
+          <h1>کرفسک</h1>
         </div>
         <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
@@ -75,9 +75,9 @@
     </div>
 
     <button id="drawerBackdrop" class="drawer-backdrop" type="button" aria-label="بستن منو" hidden></button>
-    <aside id="appDrawer" class="app-drawer" aria-label="منوی سه لری" aria-hidden="true" hidden>
+    <aside id="appDrawer" class="app-drawer" aria-label="منوی کرفسک" aria-hidden="true" hidden>
       <div class="drawer-header">
-        <div><span class="drawer-eyebrow">سه لری</span></div>
+        <div><span class="drawer-eyebrow">کرفسک</span></div>
         <button class="close-button" type="button" data-action="close-drawer" aria-label="بستن منو">×</button>
       </div>
       <p class="drawer-description">هدف‌ها، ظاهر و اطلاعات ثبت‌شده را از اینجا مدیریت کنید.</p>
@@ -118,7 +118,7 @@
         <div class="drawer-actions">
           <button class="drawer-action" type="button" data-action="share-app">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
-            <span class="drawer-action-copy"><strong>اشتراک‌گذاری سه لری</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
+            <span class="drawer-action-copy"><strong>اشتراک‌گذاری کرفسک</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
           </button>
         </div>
       </section>
@@ -126,6 +126,6 @@
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1130-18" defer></script>
+    <script src="./app.js?v=2026-1130-19" defer></script>
   </body>
 </html>
