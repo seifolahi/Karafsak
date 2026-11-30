@@ -71,22 +71,26 @@ h1, h2, p { margin: 0; }
 .remaining-value span { color: var(--muted); font-size: 11px; }
 .goal-caption { width: fit-content; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: #969c98; font: inherit; font-size: 11px; cursor: pointer; }
 .goal-caption b { color: #616a64; font-weight: 650; }
+.goal-caption small { color: #616a64; font-size: 10px; }
 .goal-edit-link { margin-inline-start: 2px; color: var(--green-dark); font-size: 10px; }
 .goal-caption:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; border-radius: 4px; }
 .progress-ring { width: 104px; height: 104px; position: relative; flex: 0 0 104px; }
 .progress-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .progress-ring circle { fill: none; stroke-width: 8; }
 .ring-track { stroke: #e6f0e9; }
-.ring-value { stroke: var(--green); stroke-linecap: round; stroke-dasharray: 270.18; stroke-dashoffset: 270.18; transition: stroke-dashoffset .35s ease; }
+.ring-value { stroke: var(--green); stroke-linecap: round; stroke-dasharray: 270.18; stroke-dashoffset: 270.18; transition: stroke .25s ease, stroke-dashoffset .35s ease; }
+.progress-ring.protein-mode .ring-track { stroke: #eeeaf8; }
+.progress-ring.protein-mode .ring-value { stroke: #8975d1; }
 .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .ring-center strong { font-size: 16px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ring-center span { color: var(--muted); font-size: 9px; }
-.progress-track { height: 6px; overflow: hidden; margin: 18px 0 9px; border-radius: 99px; background: #e7efe9; }
-.progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #84d7a9, #4bb981); transition: width .35s ease; }
 .summary-footer { display: flex; align-items: center; justify-content: space-between; color: #929a94; font-size: 10px; }
 .summary-footer strong { color: #5c665f; font-size: 11px; font-weight: 650; }
 .macro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 17px; padding-top: 15px; border-top: 1px solid #e8efea; }
 .macro-item { min-width: 0; display: grid; grid-template-columns: 8px 1fr; align-items: center; gap: 2px 6px; color: #858d87; font-size: 10px; }
+.macro-button { width: 100%; padding: 0; border: 0; background: transparent; text-align: right; cursor: pointer; }
+.macro-button:hover { border-radius: 8px; background: #f7faf8; }
+.protein-metric[aria-pressed="true"] strong { color: #7869c1; }
 .macro-item strong { grid-column: 2; color: #4c554e; font-size: 12px; font-weight: 650; }
 .macro-item small { padding-right: 3px; color: #9ba19d; font-size: 9px; font-weight: 400; }
 .macro-dot { width: 7px; height: 7px; border-radius: 50%; grid-row: span 2; }
