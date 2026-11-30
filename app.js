@@ -168,6 +168,7 @@ function renderDashboard() {
   document.getElementById("mealList").innerHTML = meals.map(meal => {
     const items = mealEntries.filter(entry => entry.mealId === meal.id);
     const mealCalories = items.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
+    const mealProtein = items.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
     const rows = items.map(item => `
       <div class="food-entry">
         <div><div class="entry-name">${escapeHtml(item.name)}</div><span class="entry-amount">${item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></div>
@@ -181,7 +182,10 @@ function renderDashboard() {
         <div class="meal-head">
           <div class="meal-icon" aria-hidden="true">${meal.icon}</div>
           <div class="meal-title"><h3>${meal.title}</h3><p>پیشنهاد: ${meal.suggestion} کالری</p></div>
-          <div class="meal-calories"><strong>${formatNumber(mealCalories)}</strong><span>کالری</span></div>
+          <div class="meal-nutrition">
+            <div class="meal-calories"><strong>${formatNumber(mealCalories)}</strong><span>کالری</span></div>
+            <div class="meal-protein"><strong>${formatNumber(mealProtein)}</strong><span>گرم پروتئین</span></div>
+          </div>
         </div>
         ${items.length ? `<div class="food-entries">${rows}</div>` : ""}
         <button class="meal-add" type="button" data-action="add-food" data-meal="${meal.id}">
@@ -194,7 +198,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-3", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-4", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -784,7 +788,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-3").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-4").catch(() => {}));
 }
 
 renderDashboard();
