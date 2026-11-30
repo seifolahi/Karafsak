@@ -1,7 +1,8 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۰.۰";
+const APP_VERSION = "۱.۱.۰";
+const THEME_STORAGE_KEY = "seh-lari-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
 const DEFAULT_CARBS_GOAL = 250;
@@ -107,6 +108,22 @@ const restoreFileInput = document.getElementById("restoreFileInput");
 let drawerCloseTimer = 0;
 let swipeGesture = null;
 let suppressEntryClickUntil = 0;
+let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+
+function applyTheme(theme, persistPreference = false) {
+  activeTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = activeTheme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", activeTheme === "dark" ? "#171c19" : "#ffffff");
+  const toggle = document.getElementById("themeToggleButton");
+  toggle?.setAttribute("aria-pressed", String(activeTheme === "dark"));
+  const label = document.getElementById("themeActionLabel");
+  const description = document.getElementById("themeActionDescription");
+  if (label) label.textContent = activeTheme === "dark" ? "حالت روشن" : "حالت تیره";
+  if (description) description.textContent = activeTheme === "dark" ? "برای روشن کردن ظاهر برنامه بزنید" : "برای تیره کردن ظاهر برنامه بزنید";
+  if (persistPreference) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, activeTheme); } catch (_) {}
+  }
+}
 
 function localDateKey(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -203,10 +220,6 @@ function renderDashboard() {
   document.getElementById("goalCalories").textContent = formatNumber(goal);
   document.getElementById("goalUnit").textContent = showingCalories ? "" : "گرم";
   document.getElementById("editGoalButton").setAttribute("aria-label", "تنظیم هدف‌های روزانه");
-  document.getElementById("footerMetricLabel").textContent = `${metricName} دریافتی`;
-  document.getElementById("footerCalories").textContent = formatNumber(consumed);
-  document.getElementById("footerGoal").textContent = formatNumber(goal);
-  document.getElementById("footerUnit").textContent = showingCalories ? "کیلوکالری" : "گرم";
   document.getElementById("proteinTotal").textContent = formatNumber(totals.protein);
   document.getElementById("carbsTotal").textContent = formatNumber(totals.carbs);
   document.getElementById("fatTotal").textContent = formatNumber(totals.fat);
@@ -249,7 +262,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-15", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-16", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -837,6 +850,7 @@ document.addEventListener("click", async event => {
 
   if (action === "open-drawer") setDrawerOpen(true);
   if (action === "close-drawer") setDrawerOpen(false);
+  if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
   if (action === "backup-data") downloadBackup();
   if (action === "restore-data") restoreFileInput?.click();
   if (action === "share-app") shareApp();
@@ -1094,9 +1108,10 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-15").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-16").catch(() => {}));
 }
 
+applyTheme(activeTheme);
 document.getElementById("appVersion").textContent = APP_VERSION;
 renderDashboard();
 initializeCatalog().then(() => {

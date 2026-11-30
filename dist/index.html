@@ -6,16 +6,17 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-title" content="سه لری" />
     <meta name="description" content="سه لری؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-15" />
-    <link rel="icon" href="./icon.svg?v=2026-1130-15" type="image/svg+xml" />
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem("seh-lari-theme") === "dark" ? "dark" : "light"; } catch (_) {}</script>
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-16" />
+    <link rel="icon" href="./icon.svg?v=2026-1130-16" type="image/svg+xml" />
     <title>سه لری</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1130-15" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1130-16" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <button id="appMenuButton" class="brand-mark" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-          <img src="./icon.svg?v=2026-1130-15" alt="" />
+          <img src="./icon.svg?v=2026-1130-16" alt="" />
         </button>
         <div class="topbar-title">
           <h1>سه لری</h1>
@@ -56,7 +57,6 @@
               <div class="ring-center"><strong id="consumedCalories">۰</strong><span id="ringCaption">مصرف‌شده</span></div>
             </div>
           </div>
-          <div class="summary-footer"><span id="footerMetricLabel">کالری دریافتی</span><strong><span id="footerCalories">۰</span> از <span id="footerGoal">۲۰۰۰</span> <span id="footerUnit">کیلوکالری</span></strong></div>
           <div class="macro-grid" aria-label="درشت‌مغذی‌ها">
             <button class="macro-item macro-button macro-progress-button protein-metric" type="button" data-action="toggle-macro-progress" data-metric="protein" aria-pressed="false" aria-label="نمایش پیشرفت هدف پروتئین"><span class="macro-dot protein-dot"></span><span>پروتئین</span><strong><span id="proteinTotal">۰</span><small>گرم</small></strong></button>
             <button class="macro-item macro-button macro-progress-button carbs-metric" type="button" data-action="toggle-macro-progress" data-metric="carbs" aria-pressed="false" aria-label="نمایش پیشرفت هدف کربوهیدرات"><span class="macro-dot carb-dot"></span><span>کربوهیدرات</span><strong><span id="carbsTotal">۰</span><small>گرم</small></strong></button>
@@ -82,6 +82,11 @@
       </div>
       <p class="drawer-description">غذاهای امروز، هدف‌های روزانه، فهرست پرتکرار و غذاهای شخصی در فایل پشتیبان قرار می‌گیرند.</p>
       <div class="drawer-actions">
+        <button id="themeToggleButton" class="drawer-action theme-action" type="button" data-action="toggle-theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          <span class="drawer-action-copy"><strong id="themeActionLabel">حالت تیره</strong><small id="themeActionDescription">برای تیره کردن ظاهر برنامه بزنید</small></span>
+          <span class="theme-switch" aria-hidden="true"><span></span></span>
+        </button>
         <button class="drawer-action" type="button" data-action="backup-data">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
           <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>امروز، هدف‌های روزانه، پرتکرارها و غذاهای شخصی</small></span>
@@ -100,6 +105,6 @@
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1130-15" defer></script>
+    <script src="./app.js?v=2026-1130-16" defer></script>
   </body>
 </html>
