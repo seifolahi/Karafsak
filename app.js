@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۱.۰";
+const APP_VERSION = "۱.۲.۰";
 const THEME_STORAGE_KEY = "seh-lari-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -170,6 +170,24 @@ function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { showToast("ذخیره‌سازی در این مرورگر در دسترس نیست."); }
 }
 
+function clearAllData() {
+  if (!window.confirm("تمام ثبت‌های غذا، هدف‌ها، غذاهای پرتکرار و غذاهای شخصی ذخیره‌شده در این مرورگر حذف شوند؟ این کار واگرد ندارد.")) return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (_) {
+    showToast("پاک‌کردن اطلاعات در این مرورگر ممکن نشد.");
+    return;
+  }
+  Object.assign(state, freshState());
+  selectedDate = localDateKey(new Date());
+  activeProgressMetric = "calories";
+  activeCategory = null;
+  activeTab = "all";
+  setDrawerOpen(false);
+  renderDashboard();
+  showToast("همه اطلاعات برنامه پاک شد.");
+}
+
 function entriesForSelectedDate() {
   return Array.isArray(state.entries[selectedDate]) ? state.entries[selectedDate] : [];
 }
@@ -219,7 +237,6 @@ function renderDashboard() {
   document.getElementById("goalLabel").textContent = showingCalories ? "هدف روزانه" : `هدف ${metricName}`;
   document.getElementById("goalCalories").textContent = formatNumber(goal);
   document.getElementById("goalUnit").textContent = showingCalories ? "" : "گرم";
-  document.getElementById("editGoalButton").setAttribute("aria-label", "تنظیم هدف‌های روزانه");
   document.getElementById("proteinTotal").textContent = formatNumber(totals.protein);
   document.getElementById("carbsTotal").textContent = formatNumber(totals.carbs);
   document.getElementById("fatTotal").textContent = formatNumber(totals.fat);
@@ -262,7 +279,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-16", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-17", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -851,8 +868,13 @@ document.addEventListener("click", async event => {
   if (action === "open-drawer") setDrawerOpen(true);
   if (action === "close-drawer") setDrawerOpen(false);
   if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
+  if (action === "open-goal-settings") {
+    setDrawerOpen(false);
+    openGoalSettings();
+  }
   if (action === "backup-data") downloadBackup();
   if (action === "restore-data") restoreFileInput?.click();
+  if (action === "delete-all-data") clearAllData();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
   if (action === "edit-custom-food") {
@@ -876,7 +898,6 @@ document.addEventListener("click", async event => {
   }
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
-  if (action === "open-goal-settings") openGoalSettings();
   if (action === "toggle-macro-progress") {
     const metric = target.dataset.metric;
     if (!["protein", "carbs", "fat"].includes(metric)) return;
@@ -1108,7 +1129,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-16").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-17").catch(() => {}));
 }
 
 applyTheme(activeTheme);

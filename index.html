@@ -7,16 +7,16 @@
     <meta name="apple-mobile-web-app-title" content="سه لری" />
     <meta name="description" content="سه لری؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
     <script>try { document.documentElement.dataset.theme = localStorage.getItem("seh-lari-theme") === "dark" ? "dark" : "light"; } catch (_) {}</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-16" />
-    <link rel="icon" href="./icon.svg?v=2026-1130-16" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1130-17" />
+    <link rel="icon" href="./icon.svg?v=2026-1130-17" type="image/svg+xml" />
     <title>سه لری</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1130-16" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1130-17" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <button id="appMenuButton" class="brand-mark" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-          <img src="./icon.svg?v=2026-1130-16" alt="" />
+          <img src="./icon.svg?v=2026-1130-17" alt="" />
         </button>
         <div class="topbar-title">
           <h1>سه لری</h1>
@@ -47,7 +47,7 @@
             <div class="summary-copy">
               <span id="summaryKicker" class="summary-kicker">کالری باقی‌مانده</span>
               <div class="remaining-value"><strong id="remainingCalories">۲۰۰۰</strong><span id="remainingUnit">کیلوکالری</span></div>
-              <button id="editGoalButton" class="goal-caption" data-action="open-goal-settings" type="button" aria-label="تنظیم هدف‌های روزانه"><span id="goalLabel">هدف روزانه</span><b id="goalCalories">۲۰۰۰</b><small id="goalUnit"></small><span class="goal-edit-link">تغییر</span></button>
+              <div id="goalCaption" class="goal-caption"><span id="goalLabel">هدف روزانه</span><b id="goalCalories">۲۰۰۰</b><small id="goalUnit"></small></div>
             </div>
             <div class="progress-ring" id="progressRing" role="img" aria-label="پیشرفت مصرف کالری">
               <svg viewBox="0 0 104 104" aria-hidden="true">
@@ -77,34 +77,55 @@
     <button id="drawerBackdrop" class="drawer-backdrop" type="button" aria-label="بستن منو" hidden></button>
     <aside id="appDrawer" class="app-drawer" aria-label="منوی سه لری" aria-hidden="true" hidden>
       <div class="drawer-header">
-        <div><span class="drawer-eyebrow">سه لری</span><h2>پشتیبان‌گیری</h2></div>
+        <div><span class="drawer-eyebrow">سه لری</span></div>
         <button class="close-button" type="button" data-action="close-drawer" aria-label="بستن منو">×</button>
       </div>
-      <p class="drawer-description">غذاهای امروز، هدف‌های روزانه، فهرست پرتکرار و غذاهای شخصی در فایل پشتیبان قرار می‌گیرند.</p>
-      <div class="drawer-actions">
-        <button id="themeToggleButton" class="drawer-action theme-action" type="button" data-action="toggle-theme" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
-          <span class="drawer-action-copy"><strong id="themeActionLabel">حالت تیره</strong><small id="themeActionDescription">برای تیره کردن ظاهر برنامه بزنید</small></span>
-          <span class="theme-switch" aria-hidden="true"><span></span></span>
-        </button>
-        <button class="drawer-action" type="button" data-action="backup-data">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
-          <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>امروز، هدف‌های روزانه، پرتکرارها و غذاهای شخصی</small></span>
-        </button>
-        <button class="drawer-action" type="button" data-action="restore-data">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
-          <span class="drawer-action-copy"><strong>بازیابی از فایل</strong><small>اطلاعات این بخش‌ها با فایل جایگزین می‌شود</small></span>
-        </button>
-        <button class="drawer-action" type="button" data-action="share-app">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
-          <span class="drawer-action-copy"><strong>اشتراک‌گذاری سه لری</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
-        </button>
-      </div>
+      <p class="drawer-description">هدف‌ها، ظاهر و اطلاعات ثبت‌شده را از اینجا مدیریت کنید.</p>
+      <section class="drawer-section" aria-labelledby="drawerGoalsTitle">
+        <h3 class="drawer-section-title" id="drawerGoalsTitle">هدف و ظاهر</h3>
+        <div class="drawer-actions">
+          <button class="drawer-action" type="button" data-action="open-goal-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l9-9 3 3-9 9-4 1 1-4Z"/></svg>
+            <span class="drawer-action-copy"><strong>تنظیم هدف‌های روزانه</strong><small>کالری، پروتئین، کربوهیدرات و چربی</small></span>
+          </button>
+          <button id="themeToggleButton" class="drawer-action theme-action" type="button" data-action="toggle-theme" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            <span class="drawer-action-copy"><strong id="themeActionLabel">حالت تیره</strong><small id="themeActionDescription">برای تیره کردن ظاهر برنامه بزنید</small></span>
+            <span class="theme-switch" aria-hidden="true"><span></span></span>
+          </button>
+        </div>
+      </section>
+      <section class="drawer-section" aria-labelledby="drawerDataTitle">
+        <h3 class="drawer-section-title" id="drawerDataTitle">اطلاعات</h3>
+        <div class="drawer-actions">
+          <button class="drawer-action" type="button" data-action="backup-data">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
+            <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>غذاهای امروز، هدف‌ها و فهرست‌های شخصی</small></span>
+          </button>
+          <button class="drawer-action" type="button" data-action="restore-data">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
+            <span class="drawer-action-copy"><strong>بازیابی از فایل</strong><small>اطلاعات پشتیبان جایگزین می‌شود</small></span>
+          </button>
+          <button class="drawer-action danger-action" type="button" data-action="delete-all-data">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+            <span class="drawer-action-copy"><strong>حذف همه اطلاعات</strong><small>غذاها، هدف‌ها و فهرست‌های شخصی</small></span>
+          </button>
+          <p class="drawer-note">غذاهای روزهای دیگر در فایل پشتیبان قرار نمی‌گیرند.</p>
+        </div>
+      </section>
+      <section class="drawer-section" aria-labelledby="drawerShareTitle">
+        <h3 class="drawer-section-title" id="drawerShareTitle">اشتراک‌گذاری</h3>
+        <div class="drawer-actions">
+          <button class="drawer-action" type="button" data-action="share-app">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
+            <span class="drawer-action-copy"><strong>اشتراک‌گذاری سه لری</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
+          </button>
+        </div>
+      </section>
       <input id="restoreFileInput" type="file" accept=".json,application/json" hidden />
-      <p class="drawer-note">غذاهای روزهای دیگر در فایل پشتیبان قرار نمی‌گیرند.</p>
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1130-16" defer></script>
+    <script src="./app.js?v=2026-1130-17" defer></script>
   </body>
 </html>
