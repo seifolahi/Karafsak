@@ -35,7 +35,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .app-drawer { position: fixed; z-index: 1001; top: 0; right: 0; bottom: 0; width: min(88vw, 360px); overflow-y: auto; padding: calc(19px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 0 0 0 22px; background: #fff; box-shadow: -12px 0 38px rgba(29, 48, 36, .15); transform: translateX(105%); visibility: hidden; transition: transform .22s ease, visibility .22s ease; }
 .app-drawer.open { transform: translateX(0); visibility: visible; }
 .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.drawer-eyebrow { display: block; margin-bottom: 4px; color: var(--green-dark); font-size: 11px; font-weight: 700; }
+.drawer-eyebrow { display: block; margin-bottom: 0; color: var(--green-dark); font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -.4px; }
 .drawer-description { margin: 13px 0 3px; color: var(--muted); font-size: 12px; line-height: 1.9; }
 .drawer-section { margin-top: 19px; }
 .drawer-section-title { margin: 0 4px 9px; color: var(--muted); font-size: 11px; font-weight: 700; }
@@ -102,7 +102,7 @@ h1, h2, p { margin: 0; }
 .carb-dot { background: #e5b769; }
 .fat-dot { background: #8eaee9; }
 
-.meal-list { display: grid; gap: 12px; }
+.meal-list { display: grid; gap: 12px; margin-top: 24px; }
 .meal-card { overflow: hidden; border: 1px solid #ecefed; border-radius: 19px; background: var(--white); box-shadow: 0 3px 14px rgba(35, 48, 39, .025); }
 .meal-card.snack-meal { border-color: #e8ece9; background: #f3f5f3; box-shadow: none; }
 .meal-head { min-height: 77px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 11px; padding: 13px 15px; }
