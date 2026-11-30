@@ -198,7 +198,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-5", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-6", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -518,8 +518,9 @@ function downloadBackup() {
   const today = localDateKey(new Date());
   const payload = {
     app: "seh-lari",
-    version: 1,
+    version: 2,
     day: today,
+    goal: Number(state.goal) || DEFAULT_GOAL,
     backedUpAt: new Date().toISOString(),
     todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
     favorites: state.favorites,
@@ -560,10 +561,15 @@ async function shareApp() {
 }
 
 function restoreBackup(payload) {
-  if (!payload || payload.app !== "seh-lari" || payload.version !== 1 || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  const supportedVersion = payload?.version === 1 || payload?.version === 2;
+  const backupGoalValue = Number(payload?.goal);
+  const hasBackupGoal = Number.isFinite(backupGoalValue) && backupGoalValue > 0;
+  if (!payload || payload.app !== "seh-lari" || !supportedVersion || (payload.version === 2 && !hasBackupGoal) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
+  const restoredGoal = hasBackupGoal ? Math.min(99999, Math.round(backupGoalValue)) : state.goal;
+  const goalNotice = hasBackupGoal ? "هدف کالری روزانه هم از فایل بازیابی می‌شود." : "این فایل هدف کالری ندارد و هدف فعلی حفظ می‌شود.";
   const backupDay = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.day || "")) ? payload.day : "نامشخص";
   const entries = payload.todayEntries.map((entry, index) => {
     if (!entry || typeof entry !== "object" || !String(entry.name || "").trim() || !Number.isFinite(Number(entry.calories))) return null;
@@ -596,11 +602,12 @@ function restoreBackup(payload) {
     gramsPerUnit: 1,
     custom: true,
   }));
-  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ روزهای دیگر و هدف کالری حفظ می‌شوند. ادامه می‌دهید؟`;
+  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${goalNotice} غذاهای روزهای دیگر حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
   state.entries[today] = entries;
   state.favorites = favorites;
   state.customFoods = customFoods;
+  state.goal = restoredGoal;
   selectedDate = today;
   persist();
   renderDashboard();
@@ -811,7 +818,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-5").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-6").catch(() => {}));
 }
 
 renderDashboard();
