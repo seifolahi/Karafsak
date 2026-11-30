@@ -108,8 +108,10 @@ h1, h2, p { margin: 0; }
 .meal-count { color: var(--green-dark); padding: 6px 10px; border-radius: 20px; background: var(--green-soft); font-size: 10px; }
 .meal-list { display: grid; gap: 12px; }
 .meal-card { overflow: hidden; border: 1px solid #ecefed; border-radius: 19px; background: var(--white); box-shadow: 0 3px 14px rgba(35, 48, 39, .025); }
+.meal-card.snack-meal { border-color: #e8ece9; background: #f3f5f3; box-shadow: none; }
 .meal-head { min-height: 77px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 11px; padding: 13px 15px; }
 .meal-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: #f1f8f3; font-size: 19px; }
+.snack-meal .meal-icon { background: #eaf0ec; }
 .meal-title { min-width: 0; }
 .meal-title h3 { margin: 0 0 5px; font-size: 14px; font-weight: 700; }
 .meal-title p { color: #a2a7a4; font-size: 10px; }
@@ -132,6 +134,7 @@ h1, h2, p { margin: 0; }
 .entry-kcal { color: #5b675f; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .food-entry:focus-visible { outline: 2px solid rgba(89, 189, 138, .45); outline-offset: -2px; }
 .meal-add { width: calc(100% - 30px); min-height: 39px; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 15px 14px; border: 1px dashed #cfe6d7; border-radius: 12px; background: #fbfefc; color: var(--green-dark); font-size: 12px; font-weight: 650; cursor: pointer; transition: background .15s, border-color .15s; }
+.snack-meal .meal-add { border-color: #d7e1da; background: #f7f9f7; color: #83a991; }
 .meal-add:hover { border-color: var(--green); background: #f1faf4; }
 .meal-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .app-version { margin-top: 22px; color: #a0a6a2; text-align: center; font-size: 10px; }
@@ -295,12 +298,15 @@ h1, h2, p { margin: 0; }
 :root[data-theme="dark"] .macro-item small { color: #9ba69e; }
 :root[data-theme="dark"] .macro-button:hover { background: #28322c; }
 :root[data-theme="dark"] .meal-card { border-color: #333c36; background: #222925; box-shadow: 0 3px 14px rgba(0, 0, 0, .12); }
+:root[data-theme="dark"] .meal-card.snack-meal { border-color: #2b332d; background: #1c221e; box-shadow: none; }
 :root[data-theme="dark"] .meal-icon { background: #2a382f; }
+:root[data-theme="dark"] .snack-meal .meal-icon { background: #232a25; }
 :root[data-theme="dark"] .food-entries { border-color: #343d37; }
 :root[data-theme="dark"] .food-entry-shell { border-color: #343d37; background: #3b2926; }
 :root[data-theme="dark"] .food-entry { background: #222925; }
 :root[data-theme="dark"] .swipe-delete-hint { color: #e08b82; }
 :root[data-theme="dark"] .meal-add { border-color: #405c49; background: #242f28; color: var(--green-dark); }
+:root[data-theme="dark"] .snack-meal .meal-add { border-color: #303e34; background: #1e2520; color: #8eb69a; }
 :root[data-theme="dark"] .meal-add:hover { background: #2b3b30; }
 :root[data-theme="dark"] .sheet-header { border-color: #364039; }
 :root[data-theme="dark"] .close-button { background: #303833; color: #bac4bd; }

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۲.۰";
+const APP_VERSION = "۱.۲.۱";
 const THEME_STORAGE_KEY = "seh-lari-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -259,7 +259,7 @@ function renderDashboard() {
         </button>
       </div>`).join("");
     return `
-      <article class="meal-card">
+      <article class="meal-card${meal.id.startsWith("snack") ? " snack-meal" : ""}">
         <div class="meal-head">
           <div class="meal-icon" aria-hidden="true">${meal.icon}</div>
           <div class="meal-title"><h3>${meal.title}</h3><p>پیشنهاد: ${meal.suggestion} کالری</p></div>
@@ -279,7 +279,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-17", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-18", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1129,7 +1129,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-17").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-18").catch(() => {}));
 }
 
 applyTheme(activeTheme);
