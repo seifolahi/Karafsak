@@ -170,12 +170,16 @@ h1, h2, p { margin: 0; }
 .category-meta { margin-right: auto; color: #b0b5b1; font-size: 9px; }
 .category-chevron { width: 16px; height: 16px; color: #82bb98; transition: transform .18s; }
 .category-row.expanded .category-chevron { transform: rotate(180deg); }
-.food-row { min-height: 58px; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; padding: 0 20px; border-bottom: 1px solid #f0f2f0; background: #fafbfa; }
-.food-select { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; border: 0; background: transparent; text-align: right; cursor: pointer; }
+.food-row { min-height: 58px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 20px; border-bottom: 1px solid #f0f2f0; background: #fafbfa; }
+.food-select { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; border: 0; background: transparent; text-align: right; cursor: pointer; }
 .food-select strong { max-width: 100%; overflow: hidden; color: #4d554f; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .food-select span { color: #9ea5a0; font-size: 9px; }
 .favorite-button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #9abda5; font-size: 19px; cursor: pointer; }
 .favorite-button.active { color: #efb85e; }
+.custom-food-actions { display: flex; align-items: center; gap: 4px; }
+.custom-food-action { min-height: 30px; padding: 0 7px; border: 0; border-radius: 8px; font-size: 9px; font-weight: 650; cursor: pointer; }
+.custom-food-action.edit { background: var(--green-soft); color: var(--green-dark); }
+.custom-food-action.delete { background: #fff0ee; color: #bd6660; }
 .empty-catalog { padding: 26px 15px; color: #929a94; text-align: center; font-size: 12px; line-height: 1.8; }
 .add-custom-button { width: 100%; min-height: 42px; margin: 12px 0 4px; border: 1px solid #dcefe3; border-radius: 12px; background: #f6fcf8; color: var(--green-dark); font-size: 11px; font-weight: 650; cursor: pointer; }
 

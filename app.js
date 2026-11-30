@@ -248,7 +248,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-12", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-13", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -307,14 +307,17 @@ function updateCatalogNotice() {
   notice.textContent = apiNoticeText();
 }
 
-function foodRowsMarkup(foodList) {
+function foodRowsMarkup(foodList, manageCustomFoods = false) {
   if (!foodList.length) return `<div class="empty-catalog">غذایی پیدا نشد.<br>نام دیگری جست‌وجو کنید یا یک غذای شخصی بسازید.</div>`;
   return foodList.map(food => {
     const isFavorite = state.favorites.includes(String(food.id));
+    const customActions = manageCustomFoods && food.custom
+      ? `<span class="custom-food-actions"><button class="custom-food-action edit" type="button" data-action="edit-custom-food" data-id="${escapeHtml(food.id)}">ویرایش</button><button class="custom-food-action delete" type="button" data-action="delete-custom-food" data-id="${escapeHtml(food.id)}">حذف</button></span>`
+      : `<span class="category-meta">افزودن</span>`;
     return `<div class="food-row">
       <button class="favorite-button ${isFavorite ? "active" : ""}" type="button" data-action="favorite" data-id="${escapeHtml(food.id)}" aria-label="${isFavorite ? "حذف از" : "افزودن به"} پرتکرارها">${isFavorite ? "★" : "☆"}</button>
       <button class="food-select" type="button" data-action="choose-food" data-id="${escapeHtml(food.id)}"><strong>${escapeHtml(food.name)}</strong><span>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</span></button>
-      <span class="category-meta">افزودن</span>
+      ${customActions}
     </div>`;
   }).join("");
 }
@@ -331,7 +334,7 @@ function renderCatalogContent() {
 
   if (activeTab === "custom") {
     const matches = foods.filter(food => food.custom && (!query || food.name.toLocaleLowerCase("fa-IR").includes(query)));
-    content.innerHTML = foodRowsMarkup(matches);
+    content.innerHTML = foodRowsMarkup(matches, true);
     return;
   }
   if (activeTab === "favorites") {
@@ -365,10 +368,10 @@ function renderCatalogContent() {
   }).join("");
 }
 
-function openPicker(mealId) {
+function openPicker(mealId, initialTab = "all") {
   activeMeal = mealId;
   activeCategory = null;
-  activeTab = "all";
+  activeTab = ["all", "favorites", "custom"].includes(initialTab) ? initialTab : "all";
   const meal = meals.find(item => item.id === mealId) || meals[0];
   dialog.innerHTML = `
     <div class="sheet-content">
@@ -381,9 +384,9 @@ function openPicker(mealId) {
       </div>
       <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="foodSearch" class="search-input" type="search" placeholder="غذای مورد نظر خود را جست‌وجو کنید" autocomplete="off" /></label>
       <div class="food-tabs" role="tablist" aria-label="فهرست غذا">
-        <button class="food-tab active" type="button" role="tab" aria-selected="true" data-action="switch-tab" data-tab="all">همه</button>
-        <button class="food-tab" type="button" role="tab" aria-selected="false" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
-        <button class="food-tab" type="button" role="tab" aria-selected="false" data-action="switch-tab" data-tab="custom">شخصی</button>
+        <button class="food-tab ${activeTab === "all" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "all"}" data-action="switch-tab" data-tab="all">همه</button>
+        <button class="food-tab ${activeTab === "favorites" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "favorites"}" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
+        <button class="food-tab ${activeTab === "custom" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "custom"}" data-action="switch-tab" data-tab="custom">شخصی</button>
       </div>
       <div class="api-notice ${apiUnavailable ? "attention" : ""}" id="apiNotice">${apiNoticeText()}</div>
       <div id="catalogContent" class="catalog-content"></div>
@@ -555,22 +558,24 @@ function updateEditEntryNutrition() {
   }
 }
 
-function openCustomFoodForm() {
+function openCustomFoodForm(existingFood = null) {
+  const editing = Boolean(existingFood);
+  const returnAction = editing ? "back-to-custom" : "back-to-picker";
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><div><h2>ثبت غذای شخصی</h2><p>کالری و مقدار هر ۱۰۰ گرم را وارد کنید</p></div></div>
-        <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت">‹</button>
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><div><h2>${editing ? "ویرایش غذای شخصی" : "ثبت غذای شخصی"}</h2><p>کالری و مقدار هر ۱۰۰ گرم را وارد کنید</p></div></div>
+        <button class="close-button" type="button" data-action="${returnAction}" aria-label="بازگشت">‹</button>
       </div>
-      <form id="customFoodForm" class="custom-form">
-        <label class="custom-field">نام غذا<input name="name" type="text" maxlength="60" required placeholder="مثلا: خوراک خانگی" /></label>
-        <label class="custom-field">کالری در ۱۰۰ گرم<input name="calories" type="text" data-numeric-input required inputmode="decimal" placeholder="مثلا: ۱۸۰" /></label>
+      <form id="customFoodForm" class="custom-form" ${editing ? `data-food-id="${escapeHtml(existingFood.id)}"` : ""}>
+        <label class="custom-field">نام غذا<input name="name" type="text" maxlength="60" required placeholder="مثلا: خوراک خانگی" value="${editing ? escapeHtml(existingFood.name) : ""}" /></label>
+        <label class="custom-field">کالری در ۱۰۰ گرم<input name="calories" type="text" data-numeric-input required inputmode="decimal" placeholder="مثلا: ۱۸۰" value="${editing ? escapeHtml(existingFood.calories) : ""}" /></label>
         <div class="custom-macros">
-          <label class="custom-field">پروتئین<input name="protein" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
-          <label class="custom-field">کربوهیدرات<input name="carbs" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
-          <label class="custom-field">چربی<input name="fat" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" /></label>
+          <label class="custom-field">پروتئین<input name="protein" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" value="${editing ? escapeHtml(existingFood.protein || 0) : ""}" /></label>
+          <label class="custom-field">کربوهیدرات<input name="carbs" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" value="${editing ? escapeHtml(existingFood.carbs || 0) : ""}" /></label>
+          <label class="custom-field">چربی<input name="fat" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" value="${editing ? escapeHtml(existingFood.fat || 0) : ""}" /></label>
         </div>
-        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="back-to-picker">بازگشت</button><button class="primary-button" type="submit">ادامه</button></div>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="${returnAction}">بازگشت</button><button class="primary-button" type="submit">${editing ? "ذخیره تغییرات" : "ادامه"}</button></div>
       </form>
     </div>`;
   dialog.querySelector("input[name=name]")?.focus();
@@ -835,6 +840,21 @@ document.addEventListener("click", async event => {
   if (action === "restore-data") restoreFileInput?.click();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
+  if (action === "edit-custom-food") {
+    const food = state.customFoods.find(item => String(item.id) === String(target.dataset.id));
+    if (food) openCustomFoodForm(food);
+  }
+  if (action === "delete-custom-food") {
+    const id = String(target.dataset.id);
+    const food = state.customFoods.find(item => String(item.id) === id);
+    if (!food || !window.confirm(`غذای «${food.name}» از فهرست غذاهای شخصی حذف شود؟ ثبت‌های قبلی این غذا در وعده‌ها باقی می‌مانند.`)) return;
+    state.customFoods = state.customFoods.filter(item => String(item.id) !== id);
+    state.favorites = state.favorites.filter(item => String(item) !== id);
+    delete state.usage[id];
+    persist();
+    renderCatalogContent();
+    showToast("غذای شخصی حذف شد؛ ثبت‌های قبلی حفظ شدند.");
+  }
   if (action === "edit-entry") {
     if (Date.now() < suppressEntryClickUntil) return;
     openEditEntry(target.dataset.id);
@@ -850,6 +870,7 @@ document.addEventListener("click", async event => {
   }
   if (action === "open-custom") openCustomFoodForm();
   if (action === "back-to-picker") openPicker(activeMeal);
+  if (action === "back-to-custom") openPicker(activeMeal, "custom");
   if (action === "choose-food") {
     const food = allFoods().find(item => String(item.id) === String(target.dataset.id));
     if (food) openPortion(food);
@@ -1002,8 +1023,7 @@ document.addEventListener("submit", event => {
   if (event.target.id !== "customFoodForm") return;
   event.preventDefault();
   const form = new FormData(event.target);
-  const food = {
-    id: `custom-${Date.now()}`,
+  const foodData = {
     name: String(form.get("name") || "").trim(),
     categoryId: "custom",
     calories: Math.max(0, asNumber(form.get("calories"))),
@@ -1014,7 +1034,22 @@ document.addEventListener("submit", event => {
     gramsPerUnit: 1,
     custom: true,
   };
-  if (!food.name) return;
+  if (!foodData.name) return;
+  const existingId = event.target.dataset.foodId;
+  if (existingId) {
+    const existingFood = state.customFoods.find(item => String(item.id) === String(existingId));
+    if (!existingFood) {
+      showToast("غذای شخصی پیدا نشد.");
+      openPicker(activeMeal, "custom");
+      return;
+    }
+    Object.assign(existingFood, foodData);
+    persist();
+    openPicker(activeMeal, "custom");
+    showToast("غذای شخصی ویرایش شد؛ ثبت‌های قبلی بدون تغییر ماندند.");
+    return;
+  }
+  const food = { id: `custom-${Date.now()}`, ...foodData };
   state.customFoods.push(food);
   persist();
   openPortion(food);
@@ -1058,7 +1093,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-12").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-13").catch(() => {}));
 }
 
 renderDashboard();
