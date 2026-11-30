@@ -93,6 +93,10 @@ let activeTab = "all";
 let selectedFood = null;
 let deferredInstallPrompt = null;
 const dialog = document.getElementById("foodDialog");
+const drawer = document.getElementById("appDrawer");
+const drawerBackdrop = document.getElementById("drawerBackdrop");
+const restoreFileInput = document.getElementById("restoreFileInput");
+let drawerCloseTimer = 0;
 
 function localDateKey(date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -190,7 +194,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-2", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-3", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -475,6 +479,110 @@ function closeDialog() {
   selectedFood = null;
 }
 
+function setDrawerOpen(open) {
+  if (!drawer || !drawerBackdrop) return;
+  const menuButton = document.getElementById("appMenuButton");
+  window.clearTimeout(drawerCloseTimer);
+  if (open) {
+    drawer.hidden = false;
+    drawerBackdrop.hidden = false;
+    drawer.inert = false;
+    drawer.setAttribute("aria-hidden", "false");
+    menuButton?.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+    window.requestAnimationFrame(() => {
+      drawer.classList.add("open");
+      drawerBackdrop.classList.add("visible");
+    });
+    drawer.querySelector('[data-action="close-drawer"]')?.focus();
+    return;
+  }
+  drawer.classList.remove("open");
+  drawerBackdrop.classList.remove("visible");
+  drawer.inert = true;
+  drawer.setAttribute("aria-hidden", "true");
+  menuButton?.setAttribute("aria-expanded", "false");
+  document.body.style.overflow = "";
+  drawerCloseTimer = window.setTimeout(() => {
+    drawer.hidden = true;
+    drawerBackdrop.hidden = true;
+  }, 240);
+  menuButton?.focus();
+}
+
+function downloadBackup() {
+  const today = localDateKey(new Date());
+  const payload = {
+    app: "seh-lari",
+    version: 1,
+    day: today,
+    backedUpAt: new Date().toISOString(),
+    todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
+    favorites: state.favorites,
+    customFoods: state.customFoods,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `seh-lari-backup-${today}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("فایل پشتیبان آماده شد.");
+}
+
+function restoreBackup(payload) {
+  if (!payload || payload.app !== "seh-lari" || payload.version !== 1 || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+    throw new Error("فایل پشتیبان معتبر نیست.");
+  }
+  const today = localDateKey(new Date());
+  const backupDay = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.day || "")) ? payload.day : "نامشخص";
+  const entries = payload.todayEntries.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || !String(entry.name || "").trim() || !Number.isFinite(Number(entry.calories))) return null;
+    const mealId = meals.some(meal => meal.id === entry.mealId) ? entry.mealId : meals[0].id;
+    return {
+      id: String(entry.id || `restored-${Date.now()}-${index}`),
+      foodId: String(entry.foodId || "restored-food"),
+      name: String(entry.name).trim().slice(0, 100),
+      mealId,
+      amount: Math.max(0, asNumber(entry.amount)),
+      unit: String(entry.unit || "گرم").slice(0, 40),
+      calories: Math.max(0, Math.round(asNumber(entry.calories))),
+      protein: Math.max(0, asNumber(entry.protein)),
+      carbs: Math.max(0, asNumber(entry.carbs)),
+      fat: Math.max(0, asNumber(entry.fat)),
+      quickCalories: entry.quickCalories === true,
+      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
+    };
+  }).filter(Boolean);
+  const favorites = [...new Set(payload.favorites.filter(id => typeof id === "string" && id.trim()).map(id => id.trim()))];
+  const customFoods = payload.customFoods.filter(food => food && typeof food === "object" && String(food.id || "").trim() && String(food.name || "").trim()).map(food => ({
+    id: String(food.id),
+    name: String(food.name).trim().slice(0, 60),
+    categoryId: "custom",
+    calories: Math.max(0, asNumber(food.calories)),
+    protein: Math.max(0, asNumber(food.protein)),
+    carbs: Math.max(0, asNumber(food.carbs)),
+    fat: Math.max(0, asNumber(food.fat)),
+    unit: "گرم",
+    gramsPerUnit: 1,
+    custom: true,
+  }));
+  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ روزهای دیگر و هدف کالری حفظ می‌شوند. ادامه می‌دهید؟`;
+  if (!window.confirm(message)) return false;
+  state.entries[today] = entries;
+  state.favorites = favorites;
+  state.customFoods = customFoods;
+  selectedDate = today;
+  persist();
+  renderDashboard();
+  setDrawerOpen(false);
+  showToast("پشتیبان بازیابی شد.");
+  return true;
+}
+
 function showToast(message) {
   document.querySelector(".toast")?.remove();
   const toast = document.createElement("div");
@@ -490,6 +598,10 @@ document.addEventListener("click", async event => {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action === "open-drawer") setDrawerOpen(true);
+  if (action === "close-drawer") setDrawerOpen(false);
+  if (action === "backup-data") downloadBackup();
+  if (action === "restore-data") restoreFileInput?.click();
   if (action === "add-food") openPicker(target.dataset.meal);
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
@@ -540,6 +652,28 @@ document.addEventListener("click", async event => {
     renderDashboard();
     showToast("غذا از وعده حذف شد.");
   }
+});
+
+restoreFileInput?.addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    showToast("حجم فایل پشتیبان بیش از حد مجاز است.");
+    event.target.value = "";
+    return;
+  }
+  try {
+    restoreBackup(JSON.parse(await file.text()));
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "خواندن فایل پشتیبان ممکن نشد.");
+  } finally {
+    event.target.value = "";
+  }
+});
+
+drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && drawer && !drawer.hidden) setDrawerOpen(false);
 });
 
 document.addEventListener("input", event => {
@@ -650,7 +784,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-2").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-3").catch(() => {}));
 }
 
 renderDashboard();

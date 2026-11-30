@@ -26,8 +26,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .app-shell { width: min(100%, 600px); min-height: 100vh; margin: 0 auto; padding: 0 20px 40px; background: var(--canvas); }
 .topbar { height: 78px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; }
-.brand-mark { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; overflow: hidden; background: transparent; }
+.brand-mark { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 13px; display: grid; place-items: center; overflow: hidden; background: transparent; cursor: pointer; }
 .brand-mark img { display: block; width: 38px; height: 38px; }
+
+.drawer-backdrop { position: fixed; inset: 0; z-index: 1000; padding: 0; border: 0; background: rgba(23, 34, 27, .35); opacity: 0; transition: opacity .22s ease; }
+.drawer-backdrop.visible { opacity: 1; }
+.app-drawer { position: fixed; z-index: 1001; top: 0; right: 0; bottom: 0; width: min(88vw, 360px); overflow-y: auto; padding: calc(19px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 0 0 0 22px; background: #fff; box-shadow: -12px 0 38px rgba(29, 48, 36, .15); transform: translateX(105%); visibility: hidden; transition: transform .22s ease, visibility .22s ease; }
+.app-drawer.open { transform: translateX(0); visibility: visible; }
+.drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drawer-eyebrow { display: block; margin-bottom: 4px; color: var(--green-dark); font-size: 11px; font-weight: 700; }
+.drawer-header h2 { color: var(--ink); font-size: 19px; }
+.drawer-description { margin: 19px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.9; }
+.drawer-actions { display: grid; gap: 10px; }
+.drawer-action { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #e7efe9; border-radius: 15px; background: #fbfdfb; text-align: right; cursor: pointer; }
+.drawer-action > svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: var(--green-dark); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.drawer-action-copy { display: grid; gap: 4px; }
+.drawer-action-copy strong { color: #414a43; font-size: 12px; }
+.drawer-action-copy small { color: #909891; font-size: 10px; line-height: 1.6; }
+.drawer-note { margin-top: 16px; color: #9ba29d; font-size: 10px; line-height: 1.8; }
+.drawer-action:focus-visible, .brand-mark:focus-visible { outline: 3px solid rgba(89, 189, 138, .3); outline-offset: 3px; }
 .topbar-title { text-align: center; }
 .topbar-caption { display: block; margin-bottom: 2px; color: #a5aaa7; font-size: 11px; }
 h1, h2, p { margin: 0; }
