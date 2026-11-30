@@ -11,7 +11,7 @@
   --canvas: #f7f8f7;
   --white: #fff;
   --shadow: 0 7px 28px rgba(38, 55, 45, 0.055);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -26,8 +26,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .app-shell { width: min(100%, 600px); min-height: 100vh; margin: 0 auto; padding: 0 20px 40px; background: var(--canvas); }
 .topbar { height: 78px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; }
-.brand-mark { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; color: var(--green); background: var(--green-soft); }
-.brand-mark svg { width: 29px; height: 29px; }
+.brand-mark { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; overflow: hidden; background: transparent; }
+.brand-mark img { display: block; width: 38px; height: 38px; }
 .topbar-title { text-align: center; }
 .topbar-caption { display: block; margin-bottom: 2px; color: #a5aaa7; font-size: 11px; }
 h1, h2, p { margin: 0; }
@@ -184,5 +184,8 @@ h1, h2, p { margin: 0; }
   .progress-ring { width: 90px; height: 90px; flex-basis: 90px; }
   .meal-head { padding-right: 12px; padding-left: 12px; }
   .macro-item { font-size: 9px; }
+}
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }

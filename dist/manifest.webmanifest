@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ثبت غذا | کرفس",
-  "short_name": "ثبت غذا",
-  "description": "دفتر ثبت وعده‌ها و کالری روزانه",
+  "name": "سه لری",
+  "short_name": "سه لری",
+  "description": "ثبت غذا و کالری روزانه در سه لری",
   "lang": "fa-IR",
   "dir": "rtl",
   "start_url": "./",
@@ -12,6 +12,11 @@
   "background_color": "#f7f8f7",
   "theme_color": "#ffffff",
   "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "./icon.svg?v=2026-1130-1",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

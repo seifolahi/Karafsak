@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="سه لری">
   <rect width="192" height="192" rx="48" fill="#e9f7ef"/>
-  <path d="M98 153c-40 0-62-26-62-57 0-28 19-47 46-48 5-16 19-27 39-30-7 20-5 35 5 47 22 26 5 88-28 88Z" fill="#59bd8a"/>
-  <path d="M65 124c15-24 33-42 59-57" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="9"/>
+  <path d="M70 158c1-27 0-52-12-82 21 8 37 25 42 47l4 35Z" fill="#69c78b"/>
+  <path d="M91 158c0-39 2-79 7-119 13 31 17 73 15 119Z" fill="#45ad73"/>
+  <path d="M113 158c2-34 8-60 22-82-22 7-39 23-45 47l-3 35Z" fill="#329766"/>
+  <path d="M91 58C76 33 55 27 38 40c19 4 32 16 47 34Z" fill="#83d49a"/>
+  <path d="M100 49c4-26 24-39 45-32-13 17-21 31-31 52Z" fill="#59bd8a"/>
+  <path d="M80 78C56 62 33 66 23 85c23-2 40 5 61 19Z" fill="#74ce91"/>
+  <path d="M111 72c20-21 45-22 59-5-23 6-38 17-57 35Z" fill="#3fa875"/>
+  <path d="M81 148c0-29-4-53-18-76M100 146c1-30 2-59 0-90M117 148c2-26 8-49 20-72" fill="none" stroke="#e9f7ef" stroke-linecap="round" stroke-width="5" opacity=".9"/>
+  <path d="M71 158h47" fill="none" stroke="#2f8f63" stroke-linecap="round" stroke-width="8"/>
 </svg>
