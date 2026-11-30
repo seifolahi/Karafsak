@@ -17,8 +17,8 @@
 }
 
 * { box-sizing: border-box; }
-html { min-height: 100%; background: var(--canvas); }
-body { min-height: 100vh; margin: 0; color: var(--ink); background: var(--canvas); }
+html { min-height: 100%; background: var(--canvas); touch-action: pan-x pan-y; }
+body { min-height: 100vh; margin: 0; color: var(--ink); background: var(--canvas); touch-action: pan-x pan-y; }
 button, input, select { font: inherit; }
 button { color: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(89, 189, 138, .3); outline-offset: 2px; }

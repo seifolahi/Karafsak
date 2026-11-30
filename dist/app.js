@@ -198,7 +198,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-6", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-7", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -710,6 +710,13 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && drawer && !drawer.hidden) setDrawerOpen(false);
 });
 
+const preventBrowserZoom = event => {
+  if (event.cancelable) event.preventDefault();
+};
+["gesturestart", "gesturechange", "gestureend"].forEach(type => {
+  document.addEventListener(type, preventBrowserZoom, { passive: false });
+});
+
 document.addEventListener("input", event => {
   if (event.target.id === "foodSearch") {
     renderCatalogContent();
@@ -818,7 +825,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-6").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-7").catch(() => {}));
 }
 
 renderDashboard();
