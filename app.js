@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۲.۴";
+const APP_VERSION = "۱.۳.۰";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -278,7 +278,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-21", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-22", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -466,6 +466,108 @@ function openGoalSettings() {
     </div>`;
   dialog.showModal();
   dialog.querySelector('input[name="goal"]')?.focus();
+}
+
+function calculateSmartTargets(values) {
+  const numeric = name => asNumber(normalizeDigits(String(values.get(name) ?? ""), true), NaN);
+  const age = numeric("age");
+  const height = numeric("height");
+  const weight = numeric("weight");
+  const sex = String(values.get("sex") || "");
+  const activity = String(values.get("activity") || "");
+  const weightGoal = String(values.get("weightGoal") || "");
+  if (!Number.isInteger(age) || age < 19 || age > 100) return { error: "سن را بین ۱۹ تا ۱۰۰ سال وارد کنید." };
+  if (sex !== "female" && sex !== "male") return { error: "جنسیت را برای محاسبه انتخاب کنید." };
+  if (!Number.isFinite(height) || height < 100 || height > 250) return { error: "قد را بین ۱۰۰ تا ۲۵۰ سانتی‌متر وارد کنید." };
+  if (!Number.isFinite(weight) || weight < 30 || weight > 300) return { error: "وزن را بین ۳۰ تا ۳۰۰ کیلوگرم وارد کنید." };
+
+  const equations = {
+    male: {
+      inactive: [753.07, -10.83, 6.50, 14.10],
+      lowActive: [581.47, -10.83, 8.30, 14.94],
+      active: [1004.82, -10.83, 6.52, 15.91],
+      veryActive: [-517.88, -10.83, 15.61, 19.11],
+    },
+    female: {
+      inactive: [584.90, -7.01, 5.72, 11.71],
+      lowActive: [575.77, -7.01, 6.60, 12.14],
+      active: [710.25, -7.01, 6.54, 12.34],
+      veryActive: [511.83, -7.01, 9.07, 12.56],
+    },
+  };
+  const coefficients = equations[sex][activity];
+  const multipliers = { lose: 0.9, maintain: 1, gain: 1.1 };
+  if (!coefficients || !multipliers[weightGoal]) return { error: "سطح فعالیت و هدف وزنی را انتخاب کنید." };
+
+  const [base, ageFactor, heightFactor, weightFactor] = coefficients;
+  const maintenanceCalories = base + ageFactor * age + heightFactor * height + weightFactor * weight;
+  const calories = Math.round(maintenanceCalories * multipliers[weightGoal] / 10) * 10;
+  if (!Number.isFinite(calories) || calories < 1 || calories > 99999) return { error: "هدف محاسبه‌شده در محدودهٔ قابل استفاده نیست؛ اطلاعات را بررسی کنید." };
+
+  return {
+    calories,
+    protein: Math.round(calories * 0.20 / 4),
+    carbs: Math.round(calories * 0.50 / 4),
+    fat: Math.round(calories * 0.30 / 9),
+    maintenanceCalories: Math.round(maintenanceCalories / 10) * 10,
+    weightGoal,
+  };
+}
+
+function updateSmartGoalPreview(form) {
+  const result = calculateSmartTargets(new FormData(form));
+  const calories = document.getElementById("smartGoalCalories");
+  const protein = document.getElementById("smartGoalProtein");
+  const carbs = document.getElementById("smartGoalCarbs");
+  const fat = document.getElementById("smartGoalFat");
+  const hint = document.getElementById("smartGoalHint");
+  if (!calories || !protein || !carbs || !fat || !hint) return;
+  if (result.error) {
+    [calories, protein, carbs, fat].forEach(item => item.textContent = "—");
+    hint.textContent = result.error;
+    return;
+  }
+  calories.textContent = formatNumber(result.calories);
+  protein.textContent = `${formatNumber(result.protein)} گرم`;
+  carbs.textContent = `${formatNumber(result.carbs)} گرم`;
+  fat.textContent = `${formatNumber(result.fat)} گرم`;
+  const goalLabels = { lose: "کاهش وزن ملایم", maintain: "حفظ وزن", gain: "افزایش وزن ملایم" };
+  hint.textContent = `انرژی نگهدارنده حدود ${formatNumber(result.maintenanceCalories)} کیلوکالری است؛ هدف «${goalLabels[result.weightGoal]}» با تعدیل ۱۰٪ محاسبه شده.`;
+}
+
+function openSmartGoalSettings() {
+  dialog.innerHTML = `
+    <div class="sheet-content">
+      <div class="sheet-header">
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-7.2a6 6 0 1 1 6 0c-.75.55-1 1.2-1 2.2h-4c0-1-.25-1.65-1-2.2Z"/><path d="m19 3 .6 1.8 1.9.7-1.9.7L19 8l-.6-1.8-1.9-.7 1.9-.7L19 3Z"/></svg></span><div><h2>تنظیم هدف هوشمند</h2><p>برآورد کالری و درشت‌مغذی‌های روزانه</p></div></div>
+        <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+      </div>
+      <form id="smartGoalForm" class="custom-form smart-goal-form">
+        <div class="smart-fields-grid">
+          <label class="custom-field">سن (سال)<input name="age" type="text" data-numeric-input required inputmode="numeric" placeholder="مثلا ۳۰" /></label>
+          <label class="custom-field">جنسیت (برای محاسبه)<select name="sex" class="smart-select" required><option value="">انتخاب کنید</option><option value="female">زن</option><option value="male">مرد</option></select></label>
+          <label class="custom-field">وزن (کیلوگرم)<input name="weight" type="text" data-numeric-input required inputmode="decimal" placeholder="مثلا ۷۰" /></label>
+          <label class="custom-field">قد (سانتی‌متر)<input name="height" type="text" data-numeric-input required inputmode="decimal" placeholder="مثلا ۱۷۰" /></label>
+        </div>
+        <label class="custom-field">سطح فعالیت روزانه<select name="activity" class="smart-select" required><option value="">انتخاب کنید</option><option value="inactive">کم‌تحرک</option><option value="lowActive">کم‌فعال</option><option value="active">فعال</option><option value="veryActive">بسیار فعال</option></select></label>
+        <label class="custom-field">هدف وزنی<select name="weightGoal" class="smart-select" required><option value="maintain">حفظ وزن</option><option value="lose">کاهش وزن ملایم</option><option value="gain">افزایش وزن ملایم</option></select></label>
+        <div class="smart-goal-preview" aria-live="polite">
+          <div class="smart-preview-grid">
+            <div><span>کالری روزانه</span><strong id="smartGoalCalories">—</strong></div>
+            <div><span>پروتئین</span><strong id="smartGoalProtein">—</strong></div>
+            <div><span>کربوهیدرات</span><strong id="smartGoalCarbs">—</strong></div>
+            <div><span>چربی</span><strong id="smartGoalFat">—</strong></div>
+          </div>
+          <p id="smartGoalHint">برای دیدن برآورد، اطلاعات لازم را وارد کنید.</p>
+        </div>
+        <p class="smart-goal-note">این برآورد عمومی برای بزرگسالان ۱۹ سال به بالا است. نسبت ماکروها ۵۰٪ کربوهیدرات، ۲۰٪ پروتئین و ۳۰٪ چربی در نظر گرفته می‌شود. برای بارداری، شیردهی یا شرایط پزشکی، هدف را با متخصص تنظیم کنید.</p>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">اعمال هدف‌ها</button></div>
+      </form>
+    </div>`;
+  dialog.showModal();
+  const form = dialog.querySelector("#smartGoalForm");
+  form?.addEventListener("input", () => updateSmartGoalPreview(form));
+  form?.addEventListener("change", () => updateSmartGoalPreview(form));
 }
 
 function openPortion(food) {
@@ -872,6 +974,10 @@ document.addEventListener("click", async event => {
     setDrawerOpen(false);
     openGoalSettings();
   }
+  if (action === "open-smart-goal-settings") {
+    setDrawerOpen(false);
+    openSmartGoalSettings();
+  }
   if (action === "backup-data") downloadBackup();
   if (action === "restore-data") restoreFileInput?.click();
   if (action === "delete-all-data") clearAllData();
@@ -1029,6 +1135,23 @@ document.addEventListener("submit", event => {
     showToast("هدف‌های روزانه ذخیره شدند.");
     return;
   }
+  if (event.target.id === "smartGoalForm") {
+    event.preventDefault();
+    const result = calculateSmartTargets(new FormData(event.target));
+    if (result.error) {
+      showToast(result.error);
+      return;
+    }
+    state.goal = result.calories;
+    state.proteinGoal = result.protein;
+    state.carbsGoal = result.carbs;
+    state.fatGoal = result.fat;
+    persist();
+    dialog.close();
+    renderDashboard();
+    showToast("هدف‌های هوشمند روزانه اعمال شدند.");
+    return;
+  }
   if (event.target.id === "quickCalorieForm") {
     event.preventDefault();
     const form = new FormData(event.target);
@@ -1129,7 +1252,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-21").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-22").catch(() => {}));
 }
 
 applyTheme(activeTheme);
