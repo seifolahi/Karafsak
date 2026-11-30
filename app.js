@@ -3,6 +3,8 @@
 const STORAGE_KEY = "karafs-food-log-v1";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
+const DEFAULT_CARBS_GOAL = 250;
+const DEFAULT_FAT_GOAL = 70;
 const ringLength = 270.18;
 const numberFormat = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
 
@@ -60,7 +62,7 @@ const meals = [
 ];
 
 function freshState() {
-  return { goal: DEFAULT_GOAL, proteinGoal: DEFAULT_PROTEIN_GOAL, entries: {}, favorites: [], customFoods: [], usage: {} };
+  return { goal: DEFAULT_GOAL, proteinGoal: DEFAULT_PROTEIN_GOAL, carbsGoal: DEFAULT_CARBS_GOAL, fatGoal: DEFAULT_FAT_GOAL, entries: {}, favorites: [], customFoods: [], usage: {} };
 }
 
 function loadState() {
@@ -72,6 +74,8 @@ function loadState() {
       ...saved,
       goal: Number(saved.goal) > 0 ? Number(saved.goal) : DEFAULT_GOAL,
       proteinGoal: Number(saved.proteinGoal) > 0 ? Math.min(9999, Number(saved.proteinGoal)) : DEFAULT_PROTEIN_GOAL,
+      carbsGoal: Number(saved.carbsGoal) > 0 ? Math.min(9999, Number(saved.carbsGoal)) : DEFAULT_CARBS_GOAL,
+      fatGoal: Number(saved.fatGoal) > 0 ? Math.min(9999, Number(saved.fatGoal)) : DEFAULT_FAT_GOAL,
       entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
       favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
       customFoods: Array.isArray(saved.customFoods) ? saved.customFoods : [],
@@ -169,33 +173,43 @@ function renderDashboard() {
   document.getElementById("goToday").hidden = selectedDate === today;
 
   const totals = totalsForSelectedDate();
-  const showingProtein = activeProgressMetric === "protein";
-  const goal = showingProtein ? Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL : Number(state.goal) || DEFAULT_GOAL;
-  const consumed = showingProtein ? totals.protein : totals.calories;
+  const metricNames = { calories: "کالری", protein: "پروتئین", carbs: "کربوهیدرات", fat: "چربی" };
+  const metricGoals = {
+    calories: Number(state.goal) || DEFAULT_GOAL,
+    protein: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
+    carbs: Number(state.carbsGoal) || DEFAULT_CARBS_GOAL,
+    fat: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
+  };
+  const showingCalories = activeProgressMetric === "calories";
+  const metricName = metricNames[activeProgressMetric] || metricNames.calories;
+  const goal = metricGoals[activeProgressMetric] || metricGoals.calories;
+  const consumed = Number(totals[activeProgressMetric]) || 0;
   const remaining = Math.max(0, goal - consumed);
   const ratio = Math.min(1, consumed / goal);
   const ring = document.getElementById("ringValue");
   const ringContainer = document.getElementById("progressRing");
-  ringContainer.classList.toggle("protein-mode", showingProtein);
-  ringContainer.setAttribute("aria-label", showingProtein ? "پیشرفت دریافت پروتئین" : "پیشرفت مصرف کالری");
+  ringContainer.dataset.metric = activeProgressMetric;
+  ringContainer.setAttribute("aria-label", `پیشرفت دریافت ${metricName}`);
   ring.style.strokeDashoffset = String(ringLength * (1 - ratio));
-  document.getElementById("summaryKicker").textContent = showingProtein ? "پروتئین باقی‌مانده" : "کالری باقی‌مانده";
+  document.getElementById("summaryKicker").textContent = `${metricName} باقی‌مانده`;
   document.getElementById("remainingCalories").textContent = formatNumber(remaining);
-  document.getElementById("remainingUnit").textContent = showingProtein ? "گرم" : "کیلوکالری";
+  document.getElementById("remainingUnit").textContent = showingCalories ? "کیلوکالری" : "گرم";
   document.getElementById("consumedCalories").textContent = formatNumber(consumed);
-  document.getElementById("ringCaption").textContent = showingProtein ? `از ${formatNumber(goal)} گرم` : "مصرف‌شده";
-  document.getElementById("goalLabel").textContent = showingProtein ? "هدف پروتئین" : "هدف روزانه";
+  document.getElementById("ringCaption").textContent = showingCalories ? "مصرف‌شده" : `از ${formatNumber(goal)} گرم`;
+  document.getElementById("goalLabel").textContent = showingCalories ? "هدف روزانه" : `هدف ${metricName}`;
   document.getElementById("goalCalories").textContent = formatNumber(goal);
-  document.getElementById("goalUnit").textContent = showingProtein ? "گرم" : "";
-  document.getElementById("editGoalButton").setAttribute("aria-label", showingProtein ? "تنظیم هدف کالری و پروتئین روزانه" : "تنظیم هدف کالری روزانه");
-  document.getElementById("footerMetricLabel").textContent = showingProtein ? "پروتئین دریافتی" : "کالری دریافتی";
+  document.getElementById("goalUnit").textContent = showingCalories ? "" : "گرم";
+  document.getElementById("editGoalButton").setAttribute("aria-label", "تنظیم هدف‌های روزانه");
+  document.getElementById("footerMetricLabel").textContent = `${metricName} دریافتی`;
   document.getElementById("footerCalories").textContent = formatNumber(consumed);
   document.getElementById("footerGoal").textContent = formatNumber(goal);
-  document.getElementById("footerUnit").textContent = showingProtein ? "گرم" : "کیلوکالری";
+  document.getElementById("footerUnit").textContent = showingCalories ? "کیلوکالری" : "گرم";
   document.getElementById("proteinTotal").textContent = formatNumber(totals.protein);
-  document.getElementById("proteinMetricButton").setAttribute("aria-pressed", String(showingProtein));
   document.getElementById("carbsTotal").textContent = formatNumber(totals.carbs);
   document.getElementById("fatTotal").textContent = formatNumber(totals.fat);
+  document.querySelectorAll(".macro-progress-button").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.metric === activeProgressMetric));
+  });
 
   const mealEntries = entriesForSelectedDate();
   document.getElementById("mealCount").textContent = `${formatNumber(mealEntries.length)} مورد`;
@@ -232,7 +246,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-10", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-11", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -409,7 +423,9 @@ function openGoalSettings() {
       <form id="dailyGoalForm" class="custom-form">
         <label class="custom-field">هدف روزانه (کیلوکالری)<input name="goal" type="text" data-numeric-input required inputmode="numeric" value="${escapeHtml(state.goal)}" /></label>
         <label class="custom-field">هدف پروتئین روزانه (گرم)<input name="proteinGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.proteinGoal)}" /></label>
-        <div class="quick-calorie-hint">هر دو هدف برای همهٔ روزها ذخیره می‌شوند. هدف پروتئین در صفحهٔ اصلی فقط با زدن روی بخش پروتئین نمایش داده می‌شود.</div>
+        <label class="custom-field">هدف کربوهیدرات روزانه (گرم)<input name="carbsGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.carbsGoal)}" /></label>
+        <label class="custom-field">هدف چربی روزانه (گرم)<input name="fatGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.fatGoal)}" /></label>
+        <div class="quick-calorie-hint">هدف‌های درشت‌مغذی‌ها در صفحهٔ اصلی فقط با زدن روی بخش مربوط نمایش داده می‌شوند.</div>
         <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ذخیره هدف</button></div>
       </form>
     </div>`;
@@ -553,10 +569,12 @@ function downloadBackup() {
   const today = localDateKey(new Date());
   const payload = {
     app: "seh-lari",
-    version: 3,
+    version: 4,
     day: today,
     goal: Number(state.goal) || DEFAULT_GOAL,
     proteinGoal: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
+    carbsGoal: Number(state.carbsGoal) || DEFAULT_CARBS_GOAL,
+    fatGoal: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
     backedUpAt: new Date().toISOString(),
     todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
     favorites: state.favorites,
@@ -576,7 +594,7 @@ function downloadBackup() {
 
 async function shareApp() {
   const url = new URL("./", window.location.href).href;
-  const message = "سه لری؛ ابزار سادهٔ ثبت غذا و پیگیری کالری و پروتئین روزانه، بدون نیاز به حساب کاربری.";
+  const message = "سه لری؛ ابزار سادهٔ ثبت غذا و پیگیری کالری، پروتئین، کربوهیدرات و چربی روزانه، بدون نیاز به حساب کاربری.";
   const shareData = { title: "سه لری", text: message, url };
   const clipboardText = `${message}\n${url}`;
   setDrawerOpen(false);
@@ -597,18 +615,24 @@ async function shareApp() {
 }
 
 function restoreBackup(payload) {
-  const supportedVersion = payload?.version === 1 || payload?.version === 2 || payload?.version === 3;
+  const supportedVersion = payload?.version === 1 || payload?.version === 2 || payload?.version === 3 || payload?.version === 4;
   const backupGoalValue = Number(payload?.goal);
   const hasBackupGoal = Number.isFinite(backupGoalValue) && backupGoalValue > 0;
   const backupProteinGoalValue = Number(payload?.proteinGoal);
   const hasBackupProteinGoal = Number.isFinite(backupProteinGoalValue) && backupProteinGoalValue > 0;
-  if (!payload || payload.app !== "seh-lari" || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version === 3 && !hasBackupProteinGoal) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  const backupCarbsGoalValue = Number(payload?.carbsGoal);
+  const hasBackupCarbsGoal = Number.isFinite(backupCarbsGoalValue) && backupCarbsGoalValue > 0;
+  const backupFatGoalValue = Number(payload?.fatGoal);
+  const hasBackupFatGoal = Number.isFinite(backupFatGoalValue) && backupFatGoalValue > 0;
+  if (!payload || payload.app !== "seh-lari" || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version === 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
   const restoredGoal = hasBackupGoal ? Math.min(99999, Math.round(backupGoalValue)) : state.goal;
   const restoredProteinGoal = hasBackupProteinGoal ? Math.min(9999, backupProteinGoalValue) : state.proteinGoal;
-  const includedGoals = [hasBackupGoal && "هدف کالری", hasBackupProteinGoal && "هدف پروتئین"].filter(Boolean);
+  const restoredCarbsGoal = hasBackupCarbsGoal ? Math.min(9999, backupCarbsGoalValue) : state.carbsGoal;
+  const restoredFatGoal = hasBackupFatGoal ? Math.min(9999, backupFatGoalValue) : state.fatGoal;
+  const includedGoals = [hasBackupGoal && "هدف کالری", hasBackupProteinGoal && "هدف پروتئین", hasBackupCarbsGoal && "هدف کربوهیدرات", hasBackupFatGoal && "هدف چربی"].filter(Boolean);
   const goalNotice = includedGoals.length ? `${includedGoals.join(" و ")} از فایل بازیابی می‌شود.` : "هدف‌های فعلی حفظ می‌شوند.";
   const backupDay = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.day || "")) ? payload.day : "نامشخص";
   const entries = payload.todayEntries.map((entry, index) => {
@@ -649,6 +673,8 @@ function restoreBackup(payload) {
   state.customFoods = customFoods;
   state.goal = restoredGoal;
   state.proteinGoal = restoredProteinGoal;
+  state.carbsGoal = restoredCarbsGoal;
+  state.fatGoal = restoredFatGoal;
   selectedDate = today;
   persist();
   renderDashboard();
@@ -681,8 +707,10 @@ document.addEventListener("click", async event => {
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
   if (action === "open-goal-settings") openGoalSettings();
-  if (action === "toggle-protein-progress") {
-    activeProgressMetric = activeProgressMetric === "protein" ? "calories" : "protein";
+  if (action === "toggle-macro-progress") {
+    const metric = target.dataset.metric;
+    if (!["protein", "carbs", "fat"].includes(metric)) return;
+    activeProgressMetric = activeProgressMetric === metric ? "calories" : metric;
     renderDashboard();
   }
   if (action === "open-custom") openCustomFoodForm();
@@ -780,6 +808,8 @@ document.addEventListener("submit", event => {
     const form = new FormData(event.target);
     state.goal = Math.max(1, Math.min(99999, Math.round(asNumber(form.get("goal"), DEFAULT_GOAL))));
     state.proteinGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("proteinGoal"), DEFAULT_PROTEIN_GOAL))) * 10) / 10;
+    state.carbsGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("carbsGoal"), DEFAULT_CARBS_GOAL))) * 10) / 10;
+    state.fatGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("fatGoal"), DEFAULT_FAT_GOAL))) * 10) / 10;
     persist();
     dialog.close();
     renderDashboard();
@@ -872,7 +902,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-10").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-11").catch(() => {}));
 }
 
 renderDashboard();

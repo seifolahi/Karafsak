@@ -79,8 +79,12 @@ h1, h2, p { margin: 0; }
 .progress-ring circle { fill: none; stroke-width: 8; }
 .ring-track { stroke: #e6f0e9; }
 .ring-value { stroke: var(--green); stroke-linecap: round; stroke-dasharray: 270.18; stroke-dashoffset: 270.18; transition: stroke .25s ease, stroke-dashoffset .35s ease; }
-.progress-ring.protein-mode .ring-track { stroke: #eeeaf8; }
-.progress-ring.protein-mode .ring-value { stroke: #8975d1; }
+.progress-ring[data-metric="protein"] .ring-track { stroke: #eeeaf8; }
+.progress-ring[data-metric="protein"] .ring-value { stroke: #8975d1; }
+.progress-ring[data-metric="carbs"] .ring-track { stroke: #fbf2df; }
+.progress-ring[data-metric="carbs"] .ring-value { stroke: #d5a143; }
+.progress-ring[data-metric="fat"] .ring-track { stroke: #e8eff9; }
+.progress-ring[data-metric="fat"] .ring-value { stroke: #7894ca; }
 .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .ring-center strong { font-size: 16px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ring-center span { color: var(--muted); font-size: 9px; }
@@ -91,6 +95,8 @@ h1, h2, p { margin: 0; }
 .macro-button { width: 100%; padding: 0; border: 0; background: transparent; text-align: right; cursor: pointer; }
 .macro-button:hover { border-radius: 8px; background: #f7faf8; }
 .protein-metric[aria-pressed="true"] strong { color: #7869c1; }
+.carbs-metric[aria-pressed="true"] strong { color: #b6832e; }
+.fat-metric[aria-pressed="true"] strong { color: #6985ba; }
 .macro-item strong { grid-column: 2; color: #4c554e; font-size: 12px; font-weight: 650; }
 .macro-item small { padding-right: 3px; color: #9ba19d; font-size: 9px; font-weight: 400; }
 .macro-dot { width: 7px; height: 7px; border-radius: 50%; grid-row: span 2; }
