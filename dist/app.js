@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۲.۲";
+const APP_VERSION = "۱.۲.۳";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -245,7 +245,6 @@ function renderDashboard() {
   });
 
   const mealEntries = entriesForSelectedDate();
-  document.getElementById("mealCount").textContent = `${formatNumber(mealEntries.length)} مورد`;
   document.getElementById("mealList").innerHTML = meals.map(meal => {
     const items = mealEntries.filter(entry => entry.mealId === meal.id);
     const mealCalories = items.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
@@ -279,7 +278,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-19", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-20", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1130,7 +1129,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-19").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-20").catch(() => {}));
 }
 
 applyTheme(activeTheme);
