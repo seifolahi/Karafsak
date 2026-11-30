@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۱";
+const APP_VERSION = "۱.۳.۰";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -113,7 +113,7 @@ let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "
 function applyTheme(theme, persistPreference = false) {
   activeTheme = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = activeTheme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", activeTheme === "dark" ? "#092327" : "#fbf6ef");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", activeTheme === "dark" ? "#171c19" : "#ffffff");
   const toggle = document.getElementById("themeToggleButton");
   toggle?.setAttribute("aria-pressed", String(activeTheme === "dark"));
   const label = document.getElementById("themeActionLabel");
@@ -278,7 +278,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-23", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1130-22", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1252,7 +1252,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-23").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-22").catch(() => {}));
 }
 
 applyTheme(activeTheme);

@@ -2,15 +2,15 @@
 
 :root {
   color-scheme: light;
-  --green: #dce0d9;
-  --green-dark: #42544a;
-  --green-soft: #ead7c3;
-  --ink: #26332e;
-  --muted: #737a72;
-  --line: #dce0d9;
-  --canvas: #fbf6ef;
-  --white: #fbf6ef;
-  --shadow: 0 7px 28px rgba(54, 48, 39, .07);
+  --green: #59bd8a;
+  --green-dark: #399f70;
+  --green-soft: #e9f7ef;
+  --ink: #292d2a;
+  --muted: #8b918d;
+  --line: #ecefed;
+  --canvas: #f7f8f7;
+  --white: #fff;
+  --shadow: 0 7px 28px rgba(38, 55, 45, 0.055);
   font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -244,15 +244,15 @@ h1, h2, p { margin: 0; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --green: #00a9a5;
-  --green-dark: #00a9a5;
-  --green-soft: #0b5351;
-  --ink: #edf5f1;
-  --muted: #b0cbc7;
-  --line: #0b5351;
-  --canvas: #092327;
-  --white: #0b5351;
-  --shadow: 0 7px 28px rgba(0, 0, 0, .28);
+  --green: #69c891;
+  --green-dark: #7bd59f;
+  --green-soft: #263d2f;
+  --ink: #e6ece8;
+  --muted: #a2ada5;
+  --line: #37413a;
+  --canvas: #171c19;
+  --white: #222925;
+  --shadow: 0 7px 28px rgba(0, 0, 0, .22);
 }
 :root[data-theme="dark"] .app-shell { background: var(--canvas); }
 :root[data-theme="dark"] .app-drawer,
@@ -357,152 +357,3 @@ h1, h2, p { margin: 0; }
 :root[data-theme="dark"] .danger-action { border-color: #573b37; background: #302523; }
 :root[data-theme="dark"] .danger-action > svg,
 :root[data-theme="dark"] .danger-action .drawer-action-copy strong { color: #e0998f; stroke: #e0998f; }
-
-/* Light and dark palettes requested for Kرفسک. */
-:root:not([data-theme="dark"]),
-:root:not([data-theme="dark"]) body,
-:root:not([data-theme="dark"]) .app-shell { background: #fbf6ef; }
-:root:not([data-theme="dark"]) .app-drawer,
-:root:not([data-theme="dark"]) .food-dialog { border-color: #dce0d9; background: #fbf6ef; color: #26332e; }
-:root:not([data-theme="dark"]) .drawer-action { border-color: #dce0d9; background: #fbf6ef; }
-:root:not([data-theme="dark"]) .drawer-action-copy strong,
-:root:not([data-theme="dark"]) .summary-kicker,
-:root:not([data-theme="dark"]) .remaining-value strong,
-:root:not([data-theme="dark"]) .goal-caption b,
-:root:not([data-theme="dark"]) .goal-caption small,
-:root:not([data-theme="dark"]) .macro-item strong,
-:root:not([data-theme="dark"]) .meal-nutrition strong,
-:root:not([data-theme="dark"]) .entry-name,
-:root:not([data-theme="dark"]) .entry-kcal,
-:root:not([data-theme="dark"]) .sheet-title h2,
-:root:not([data-theme="dark"]) .category-name,
-:root:not([data-theme="dark"]) .food-select strong,
-:root:not([data-theme="dark"]) .selected-food h3,
-:root:not([data-theme="dark"]) .portion-preview strong { color: #26332e; }
-:root:not([data-theme="dark"]) .summary-card { border-color: #ead7c3; background: linear-gradient(140deg, #ead7c3 0%, #fbf6ef 100%); }
-:root:not([data-theme="dark"]) .meal-card { border-color: #dce0d9; background: #dce0d9; }
-:root:not([data-theme="dark"]) .meal-card.snack-meal { border-color: #dce0d9; background: #fbf6ef; }
-:root:not([data-theme="dark"]) .meal-icon { background: #ead7c3; }
-:root:not([data-theme="dark"]) .snack-meal .meal-icon { background: #dce0d9; }
-:root:not([data-theme="dark"]) .food-entry { background: #fbf6ef; }
-:root:not([data-theme="dark"]) .food-entries { border-color: #dce0d9; }
-:root:not([data-theme="dark"]) .meal-add { border-color: #aeb8ad; background: #fbf6ef; color: #42544a; }
-:root:not([data-theme="dark"]) .snack-meal .meal-add { border-color: #dce0d9; background: #fbf6ef; color: #737a72; }
-:root:not([data-theme="dark"]) .meal-add:hover { border-color: #42544a; background: #ead7c3; }
-:root:not([data-theme="dark"]) .sheet-basket,
-:root:not([data-theme="dark"]) .selected-food { background: #ead7c3; color: #42544a; }
-:root:not([data-theme="dark"]) .close-button,
-:root:not([data-theme="dark"]) .stepper-button,
-:root:not([data-theme="dark"]) .portion-input,
-:root:not([data-theme="dark"]) .portion-unit,
-:root:not([data-theme="dark"]) .custom-field input,
-:root:not([data-theme="dark"]) .custom-field .smart-select,
-:root:not([data-theme="dark"]) .secondary-button { border-color: #dce0d9; background: #fbf6ef; color: #26332e; }
-:root:not([data-theme="dark"]) .search-input,
-:root:not([data-theme="dark"]) .food-tabs,
-:root:not([data-theme="dark"]) .api-notice,
-:root:not([data-theme="dark"]) .quick-calorie-hint,
-:root:not([data-theme="dark"]) .portion-preview,
-:root:not([data-theme="dark"]) .smart-goal-preview { border-color: #dce0d9; background: #dce0d9; }
-:root:not([data-theme="dark"]) .category-row,
-:root:not([data-theme="dark"]) .food-row,
-:root:not([data-theme="dark"]) .food-tab.active { border-color: #dce0d9; background: #fbf6ef; }
-:root:not([data-theme="dark"]) .category-row:hover,
-:root:not([data-theme="dark"]) .category-row.expanded,
-:root:not([data-theme="dark"]) .food-tab.active { background: #ead7c3; }
-:root:not([data-theme="dark"]) .primary-button { background: #dce0d9; color: #26332e; box-shadow: 0 5px 12px rgba(54, 48, 39, .1); }
-:root:not([data-theme="dark"]) .primary-button:hover { background: #ead7c3; }
-:root:not([data-theme="dark"]) .install-button,
-:root:not([data-theme="dark"]) .quick-calorie-button,
-:root:not([data-theme="dark"]) .add-custom-button { border-color: #dce0d9; background: #fbf6ef; color: #42544a; }
-:root:not([data-theme="dark"]) .ring-track { stroke: #dce0d9; }
-:root:not([data-theme="dark"]) .ring-value { stroke: #42544a; }
-:root:not([data-theme="dark"]) .protein-metric[aria-pressed="true"] strong,
-:root:not([data-theme="dark"]) .carbs-metric[aria-pressed="true"] strong,
-:root:not([data-theme="dark"]) .fat-metric[aria-pressed="true"] strong { color: #42544a; }
-:root:not([data-theme="dark"]) .protein-dot,
-:root:not([data-theme="dark"]) .carb-dot,
-:root:not([data-theme="dark"]) .fat-dot { background: #42544a; }
-:root:not([data-theme="dark"]) button:focus-visible,
-:root:not([data-theme="dark"]) input:focus-visible,
-:root:not([data-theme="dark"]) select:focus-visible { outline-color: rgba(66, 84, 74, .3); }
-
-:root[data-theme="dark"],
-:root[data-theme="dark"] body,
-:root[data-theme="dark"] .app-shell { background: #092327; }
-:root[data-theme="dark"] .app-drawer,
-:root[data-theme="dark"] .food-dialog { border-color: #0b5351; background: #0b5351; color: #edf5f1; }
-:root[data-theme="dark"] .drawer-backdrop { background: rgba(3, 17, 19, .72); }
-:root[data-theme="dark"] .drawer-action,
-:root[data-theme="dark"] .meal-card,
-:root[data-theme="dark"] .food-row { border-color: #0b5351; background: #0b5351; }
-:root[data-theme="dark"] .drawer-action-copy strong,
-:root[data-theme="dark"] .summary-kicker,
-:root[data-theme="dark"] .remaining-value strong,
-:root[data-theme="dark"] .goal-caption b,
-:root[data-theme="dark"] .goal-caption small,
-:root[data-theme="dark"] .macro-item strong,
-:root[data-theme="dark"] .meal-nutrition strong,
-:root[data-theme="dark"] .entry-name,
-:root[data-theme="dark"] .entry-kcal,
-:root[data-theme="dark"] .sheet-title h2,
-:root[data-theme="dark"] .category-name,
-:root[data-theme="dark"] .food-select strong,
-:root[data-theme="dark"] .selected-food h3,
-:root[data-theme="dark"] .portion-preview strong,
-:root[data-theme="dark"] .smart-preview-grid strong { color: #edf5f1; }
-:root[data-theme="dark"] .summary-card { border-color: #00a9a5; background: linear-gradient(140deg, #0b5351 0%, #092327 100%); }
-:root[data-theme="dark"] .meal-card.snack-meal { border-color: #0b5351; background: #092327; }
-:root[data-theme="dark"] .meal-icon,
-:root[data-theme="dark"] .sheet-basket,
-:root[data-theme="dark"] .selected-food,
-:root[data-theme="dark"] .portion-preview,
-:root[data-theme="dark"] .smart-goal-preview { border-color: #00a9a5; background: #0b5351; color: #edf5f1; }
-:root[data-theme="dark"] .snack-meal .meal-icon { background: #092327; }
-:root[data-theme="dark"] .food-entry { background: #092327; }
-:root[data-theme="dark"] .food-entries { border-color: #0b5351; }
-:root[data-theme="dark"] .meal-add,
-:root[data-theme="dark"] .quick-calorie-button,
-:root[data-theme="dark"] .install-button,
-:root[data-theme="dark"] .add-custom-button { border-color: #00a9a5; background: #092327; color: #00a9a5; }
-:root[data-theme="dark"] .snack-meal .meal-add { border-color: #0b5351; background: #092327; color: #b0cbc7; }
-:root[data-theme="dark"] .meal-add:hover { border-color: #00a9a5; background: #0b5351; }
-:root[data-theme="dark"] .close-button,
-:root[data-theme="dark"] .stepper-button,
-:root[data-theme="dark"] .portion-input,
-:root[data-theme="dark"] .portion-unit,
-:root[data-theme="dark"] .custom-field input,
-:root[data-theme="dark"] .custom-field .smart-select,
-:root[data-theme="dark"] .secondary-button { border-color: #0b5351; background: #092327; color: #edf5f1; }
-:root[data-theme="dark"] .search-input,
-:root[data-theme="dark"] .food-tabs,
-:root[data-theme="dark"] .api-notice,
-:root[data-theme="dark"] .quick-calorie-hint { border-color: #0b5351; background: #092327; color: #edf5f1; }
-:root[data-theme="dark"] .category-row,
-:root[data-theme="dark"] .category-row:hover,
-:root[data-theme="dark"] .category-row.expanded,
-:root[data-theme="dark"] .food-tab.active { border-color: #0b5351; background: #092327; color: #edf5f1; }
-:root[data-theme="dark"] .food-tab { color: #b0cbc7; }
-:root[data-theme="dark"] .food-tab.active { color: #00a9a5; box-shadow: none; }
-:root[data-theme="dark"] .primary-button { background: #00a9a5; color: #092327; box-shadow: 0 5px 12px rgba(0, 169, 165, .18); }
-:root[data-theme="dark"] .primary-button:hover { background: #00a9a5; }
-:root[data-theme="dark"] .ring-track,
-:root[data-theme="dark"] .progress-ring[data-metric="protein"] .ring-track,
-:root[data-theme="dark"] .progress-ring[data-metric="carbs"] .ring-track,
-:root[data-theme="dark"] .progress-ring[data-metric="fat"] .ring-track { stroke: #0b5351; }
-:root[data-theme="dark"] .ring-value,
-:root[data-theme="dark"] .progress-ring[data-metric="protein"] .ring-value,
-:root[data-theme="dark"] .progress-ring[data-metric="carbs"] .ring-value,
-:root[data-theme="dark"] .progress-ring[data-metric="fat"] .ring-value { stroke: #00a9a5; }
-:root[data-theme="dark"] .protein-metric[aria-pressed="true"] strong,
-:root[data-theme="dark"] .carbs-metric[aria-pressed="true"] strong,
-:root[data-theme="dark"] .fat-metric[aria-pressed="true"] strong { color: #00a9a5; }
-:root[data-theme="dark"] .protein-dot,
-:root[data-theme="dark"] .carb-dot,
-:root[data-theme="dark"] .fat-dot { background: #00a9a5; }
-:root[data-theme="dark"] .smart-preview-grid span,
-:root[data-theme="dark"] .smart-goal-preview > p,
-:root[data-theme="dark"] .smart-goal-note { color: #b0cbc7; }
-:root[data-theme="dark"] button:focus-visible,
-:root[data-theme="dark"] input:focus-visible,
-:root[data-theme="dark"] select:focus-visible { outline-color: rgba(0, 169, 165, .45); }
