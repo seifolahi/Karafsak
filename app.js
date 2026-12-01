@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۰";
+const APP_VERSION = "۱.۳.۱";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -9,6 +9,7 @@ const DEFAULT_CARBS_GOAL = 250;
 const DEFAULT_FAT_GOAL = 70;
 const ringLength = 270.18;
 const numberFormat = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+const foodNameCollator = new Intl.Collator("fa-IR", { numeric: true, sensitivity: "base" });
 
 const fallbackCategories = [
   { id: "69563bf4-e27d-456f-97f9-37b99eb0ec29", name: "چربی‌ها" },
@@ -92,7 +93,6 @@ const state = loadState();
 let selectedDate = localDateKey(new Date());
 let categories = fallbackCategories.slice();
 let remoteFoods = [];
-let apiUnavailable = false;
 let catalogLoading = true;
 let catalogLoaded = false;
 let activeMeal = "breakfast";
@@ -278,7 +278,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1130-22", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-23", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -298,12 +298,10 @@ async function initializeCatalog() {
     }));
     catalogLoaded = true;
   } catch (_) {
-    apiUnavailable = true;
     categories = fallbackCategories.slice();
     remoteFoods = [];
   } finally {
     catalogLoading = false;
-    updateCatalogNotice();
     if (dialog.open && dialog.querySelector("#catalogContent")) renderCatalogContent();
   }
 }
@@ -324,17 +322,8 @@ function foodCalories(food) {
   return asNumber(food?.calories ?? food?.caloriesPer100g ?? food?.calorie ?? food?.kcal);
 }
 
-function apiNoticeText() {
-  if (catalogLoading) return "در حال آماده‌سازی فهرست کامل غذاها…";
-  if (catalogLoaded) return `فهرست کامل ${formatNumber(remoteFoods.length)} غذای کرفس در برنامه آماده است.`;
-  return "فهرست دانلودشده در دسترس نیست؛ فهرست محلی برای ثبت غذا آماده است.";
-}
-
-function updateCatalogNotice() {
-  const notice = dialog.querySelector("#apiNotice");
-  if (!notice) return;
-  notice.className = `api-notice ${apiUnavailable ? "attention" : ""}`;
-  notice.textContent = apiNoticeText();
+function sortFoodsByName(foodList) {
+  return [...foodList].sort((first, second) => foodNameCollator.compare(first.name, second.name) || String(first.id).localeCompare(String(second.id)));
 }
 
 function foodRowsMarkup(foodList, manageCustomFoods = false) {
@@ -357,24 +346,23 @@ function renderCatalogContent() {
   if (!content) return;
   const query = dialog.querySelector("#foodSearch")?.value.trim().toLocaleLowerCase("fa-IR") || "";
   const foods = allFoods();
-  if (catalogLoading && !catalogLoaded) {
-    content.innerHTML = `<div class="empty-catalog">در حال آماده‌سازی فهرست کامل غذاها…</div>`;
-    return;
-  }
-
   if (activeTab === "custom") {
     const matches = foods.filter(food => food.custom && (!query || food.name.toLocaleLowerCase("fa-IR").includes(query)));
-    content.innerHTML = foodRowsMarkup(matches, true);
+    content.innerHTML = `<div class="custom-tab-add"><button class="add-custom-button" type="button" data-action="open-custom">+ ثبت غذای جدید با کالری دلخواه</button></div>${foodRowsMarkup(sortFoodsByName(matches), true)}`;
+    return;
+  }
+  if (catalogLoading && !catalogLoaded) {
+    content.innerHTML = `<div class="empty-catalog">در حال بارگذاری غذاها…</div>`;
     return;
   }
   if (activeTab === "favorites") {
     const matches = foods.filter(food => state.favorites.includes(String(food.id)) && (!query || food.name.toLocaleLowerCase("fa-IR").includes(query)));
-    content.innerHTML = foodRowsMarkup(matches);
+    content.innerHTML = foodRowsMarkup(sortFoodsByName(matches));
     return;
   }
   if (query) {
     const matches = foods.filter(food => food.name.toLocaleLowerCase("fa-IR").includes(query));
-    content.innerHTML = foodRowsMarkup(matches);
+    content.innerHTML = foodRowsMarkup(sortFoodsByName(matches));
     return;
   }
   if (activeCategory) {
@@ -386,7 +374,7 @@ function renderCatalogContent() {
         <span class="category-name">${escapeHtml(category?.name || "دسته‌بندی")}</span>
         <span class="category-meta">${formatNumber(matches.length)} غذا</span>
       </button>
-      ${foodRowsMarkup(matches)}`;
+      ${foodRowsMarkup(sortFoodsByName(matches))}`;
     return;
   }
   content.innerHTML = categories.map(category => {
@@ -418,9 +406,7 @@ function openPicker(mealId, initialTab = "all") {
         <button class="food-tab ${activeTab === "favorites" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "favorites"}" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
         <button class="food-tab ${activeTab === "custom" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "custom"}" data-action="switch-tab" data-tab="custom">شخصی</button>
       </div>
-      <div class="api-notice ${apiUnavailable ? "attention" : ""}" id="apiNotice">${apiNoticeText()}</div>
       <div id="catalogContent" class="catalog-content"></div>
-      <button class="add-custom-button" type="button" data-action="open-custom">+ ثبت غذای جدید با کالری دلخواه</button>
     </div>`;
   renderCatalogContent();
   dialog.showModal();
@@ -1021,10 +1007,6 @@ document.addEventListener("click", async event => {
     const id = String(target.dataset.id);
     activeCategory = activeCategory === id ? null : id;
     renderCatalogContent();
-    if (apiUnavailable) {
-      const note = dialog.querySelector("#apiNotice");
-      if (note) { note.className = "api-notice attention"; note.textContent = apiNoticeText(); }
-    }
   }
   if (action === "switch-tab") {
     activeTab = target.dataset.tab || "all";
@@ -1252,7 +1234,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1130-22").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-23").catch(() => {}));
 }
 
 applyTheme(activeTheme);

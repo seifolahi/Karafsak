@@ -157,9 +157,9 @@ h1, h2, p { margin: 0; }
 .food-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 13px 0 7px; padding: 4px; border-radius: 15px; background: #f4f5f4; }
 .food-tab { min-height: 35px; border: 0; border-radius: 12px; background: transparent; color: #818884; font-size: 11px; cursor: pointer; }
 .food-tab.active { color: var(--green-dark); background: #fff; box-shadow: 0 1px 5px rgba(37, 54, 44, .07); font-weight: 700; }
-.api-notice { margin: 9px 0; padding: 9px 11px; border-radius: 11px; background: #f8faf8; color: #8c948e; font-size: 10px; line-height: 1.7; }
-.api-notice.attention { color: #8e7653; background: #fcf8ef; }
 .catalog-content { min-height: 150px; max-height: 45dvh; overflow: auto; margin: 4px -20px 0; border-top: 1px solid #f0f2f0; }
+.custom-tab-add { padding: 12px 20px; border-bottom: 1px solid #f0f2f0; background: #fff; }
+.custom-tab-add .add-custom-button { margin: 0; }
 .category-row { width: 100%; min-height: 51px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px; border: 0; border-bottom: 1px solid #f0f2f0; background: #fff; text-align: right; cursor: pointer; }
 .category-row:hover, .category-row.expanded { background: #fbfdfb; }
 .category-name { font-size: 12px; font-weight: 600; }
@@ -331,9 +331,8 @@ h1, h2, p { margin: 0; }
 :root[data-theme="dark"] .food-tabs { background: #2a312d; }
 :root[data-theme="dark"] .food-tab { color: #a6b0a9; }
 :root[data-theme="dark"] .food-tab.active { background: #3a443d; color: var(--green-dark); box-shadow: 0 1px 5px rgba(0, 0, 0, .2); }
-:root[data-theme="dark"] .api-notice { background: #29312c; color: #a4afa7; }
-:root[data-theme="dark"] .api-notice.attention { background: #393328; color: #ddc18d; }
 :root[data-theme="dark"] .catalog-content { border-color: #343d37; }
+:root[data-theme="dark"] .custom-tab-add { border-color: #343d37; background: #202722; }
 :root[data-theme="dark"] .category-row { border-color: #343d37; background: #202722; color: var(--ink); }
 :root[data-theme="dark"] .category-row:hover,
 :root[data-theme="dark"] .category-row.expanded { background: #29312c; }
