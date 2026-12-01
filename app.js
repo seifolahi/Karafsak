@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۱";
+const APP_VERSION = "۱.۳.۲";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -278,7 +278,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-23", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-24", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -387,12 +387,13 @@ function renderCatalogContent() {
 }
 
 function openPicker(mealId, initialTab = "all") {
+  dialog.classList.add("picker-dialog");
   activeMeal = mealId;
   activeCategory = null;
   activeTab = ["all", "favorites", "custom"].includes(initialTab) ? initialTab : "all";
   const meal = meals.find(item => item.id === mealId) || meals[0];
   dialog.innerHTML = `
-    <div class="sheet-content">
+    <div class="sheet-content picker-sheet">
       <div class="sheet-header">
         <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>افزودن ${meal.title}</h2><p>${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate))}</p></div></div>
         <div class="sheet-actions">
@@ -413,6 +414,7 @@ function openPicker(mealId, initialTab = "all") {
 }
 
 function openQuickCalorie() {
+  dialog.classList.remove("picker-dialog");
   const meal = meals.find(item => item.id === activeMeal) || meals[0];
   dialog.innerHTML = `
     <div class="sheet-content">
@@ -435,6 +437,7 @@ function openQuickCalorie() {
 }
 
 function openGoalSettings() {
+  dialog.classList.remove("picker-dialog");
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
@@ -522,6 +525,7 @@ function updateSmartGoalPreview(form) {
 }
 
 function openSmartGoalSettings() {
+  dialog.classList.remove("picker-dialog");
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
@@ -557,6 +561,7 @@ function openSmartGoalSettings() {
 }
 
 function openPortion(food) {
+  dialog.classList.remove("picker-dialog");
   selectedFood = food;
   const usesItem = food.unit && food.unit !== "گرم";
   const initialAmount = usesItem ? 1 : "";
@@ -634,6 +639,7 @@ function addSelectedFood() {
 function openEditEntry(entryId) {
   const entry = entriesForSelectedDate().find(item => String(item.id) === String(entryId));
   if (!entry) return;
+  dialog.classList.remove("picker-dialog");
   selectedFood = null;
   const quick = entry.quickCalories === true;
   const meal = meals.find(item => item.id === entry.mealId) || meals[0];
@@ -677,6 +683,7 @@ function updateEditEntryNutrition() {
 }
 
 function openCustomFoodForm(existingFood = null) {
+  dialog.classList.remove("picker-dialog");
   const editing = Boolean(existingFood);
   const returnAction = editing ? "back-to-custom" : "back-to-picker";
   dialog.innerHTML = `
@@ -701,6 +708,7 @@ function openCustomFoodForm(existingFood = null) {
 
 function closeDialog() {
   dialog.close();
+  dialog.classList.remove("picker-dialog");
   selectedFood = null;
 }
 
@@ -1234,7 +1242,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-23").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-24").catch(() => {}));
 }
 
 applyTheme(activeTheme);
