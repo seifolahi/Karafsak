@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۴";
+const APP_VERSION = "۱.۳.۵";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -297,7 +297,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-26", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-27", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -311,8 +311,8 @@ async function initializeCatalog() {
       protein: asNumber(item.protein),
       carbs: asNumber(item.carbs),
       fat: asNumber(item.fat),
-      unit: "گرم",
-      gramsPerUnit: 1,
+      unit: item.unit ? String(item.unit) : "گرم",
+      gramsPerUnit: Number(item.gramsPerUnit) > 0 ? Math.min(Number(item.gramsPerUnit), 5000) : 1,
       source: "catalog",
     }));
     catalogLoaded = true;
@@ -625,7 +625,7 @@ function openPortion(food) {
         </div>
         <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
           <option value="g" ${usesItem ? "" : "selected"}>گرم</option>
-          ${usesItem ? `<option value="unit" selected>${escapeHtml(food.unit)} (هر واحد ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
+          ${usesItem ? `<option value="unit" selected>${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
         </select>
         <div class="portion-preview"><span>کالری این مقدار</span><strong id="portionCalories">${formatNumber(foodCalories(food) * initialAmount / 100)} کالری</strong></div>
         <div class="nutrition-preview"><span>پروتئین <b id="portionProtein">${formatNumber(food.protein || 0)} گرم</b></span><span>کربوهیدرات <b id="portionCarbs">${formatNumber(food.carbs || 0)} گرم</b></span><span>چربی <b id="portionFat">${formatNumber(food.fat || 0)} گرم</b></span></div>
@@ -1327,7 +1327,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-26").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-27").catch(() => {}));
 }
 
 applyTheme(activeTheme);
