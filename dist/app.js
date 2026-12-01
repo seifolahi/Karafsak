@@ -1,10 +1,18 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۵.۰";
+const APP_VERSION = "۱.۵.۱";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
-const AVAILABLE_PALETTES = new Set(["lavender", "sunrise", "berry", "rose", "forest", "sage"]);
+const PALETTE_OPTIONS = [
+  { id: "lavender", name: "یاس" },
+  { id: "sunrise", name: "آفتاب" },
+  { id: "berry", name: "تمشک" },
+  { id: "rose", name: "رز" },
+  { id: "forest", name: "جنگل" },
+  { id: "sage", name: "زیتون" },
+];
+const AVAILABLE_PALETTES = new Set(PALETTE_OPTIONS.map(palette => palette.id));
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
 const DEFAULT_CARBS_GOAL = 250;
@@ -138,9 +146,14 @@ function applyTheme(theme, persistPreference = false) {
 function applyPalette(palette, persistPreference = false) {
   activePalette = AVAILABLE_PALETTES.has(palette) ? palette : "sage";
   document.documentElement.dataset.palette = activePalette;
-  document.querySelectorAll('[data-action="select-palette"]').forEach(button => {
-    button.setAttribute("aria-pressed", String(button.dataset.palette === activePalette));
-  });
+  const activeIndex = PALETTE_OPTIONS.findIndex(option => option.id === activePalette);
+  const activeOption = PALETTE_OPTIONS[activeIndex];
+  const nextOption = PALETTE_OPTIONS[(activeIndex + 1) % PALETTE_OPTIONS.length];
+  const cycleButton = document.getElementById("themeCycleButton");
+  cycleButton?.setAttribute("data-palette", activePalette);
+  cycleButton?.setAttribute("aria-label", `تم فعلی ${activeOption.name}؛ برای تغییر به ${nextOption.name} لمس کنید`);
+  const paletteLabel = document.getElementById("themePaletteLabel");
+  if (paletteLabel) paletteLabel.textContent = activeOption.name;
   updateThemeColor();
   if (persistPreference) {
     try { localStorage.setItem(THEME_PALETTE_STORAGE_KEY, activePalette); } catch (_) {}
@@ -325,7 +338,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-34", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-35", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1081,7 +1094,11 @@ document.addEventListener("click", async event => {
   if (action === "open-drawer") setDrawerOpen(true);
   if (action === "close-drawer") setDrawerOpen(false);
   if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
-  if (action === "select-palette") applyPalette(target.dataset.palette, true);
+  if (action === "cycle-palette") {
+    const activeIndex = PALETTE_OPTIONS.findIndex(option => option.id === activePalette);
+    const nextOption = PALETTE_OPTIONS[(activeIndex + 1) % PALETTE_OPTIONS.length];
+    applyPalette(nextOption.id, true);
+  }
   if (action === "open-goal-settings") {
     setDrawerOpen(false);
     openGoalSettings();
@@ -1409,7 +1426,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-34").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-35").catch(() => {}));
 }
 
 applyPalette(activePalette);
