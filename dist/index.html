@@ -7,24 +7,27 @@
     <meta name="apple-mobile-web-app-title" content="کرفسک" />
     <meta name="description" content="کرفسک؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
     <script>try { const savedTheme = localStorage.getItem("karafsak-theme") ?? localStorage.getItem("seh-lari-theme"); if (savedTheme && !localStorage.getItem("karafsak-theme")) localStorage.setItem("karafsak-theme", savedTheme); document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light"; } catch (_) {}</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1201-24" />
-    <link rel="icon" href="./icon.svg?v=2026-1201-24" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1201-25" />
+    <link rel="icon" href="./icon.svg?v=2026-1201-25" type="image/svg+xml" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1201-24" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1201-25" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <button id="appMenuButton" class="brand-mark" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-          <img src="./icon.svg?v=2026-1201-24" alt="" />
+        <button id="appMenuButton" class="icon-button menu-button" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="topbar-title">
           <h1>کرفسک</h1>
         </div>
-        <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
-          <span>نصب</span>
-        </button>
+        <div class="topbar-actions">
+          <img class="brand-mark" src="./icon.svg?v=2026-1201-25" alt="کرفسک" />
+          <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+            <span>نصب</span>
+          </button>
+        </div>
       </header>
 
       <main>
@@ -126,6 +129,6 @@
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1201-24" defer></script>
+    <script src="./app.js?v=2026-1201-25" defer></script>
   </body>
 </html>
