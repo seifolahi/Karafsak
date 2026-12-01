@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۶";
+const APP_VERSION = "۱.۳.۷";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -205,10 +205,13 @@ function renderExerciseSection() {
   const exercises = exercisesForSelectedDate();
   document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForSelectedDate());
   document.getElementById("exerciseEntries").innerHTML = exercises.map(item => `
-    <div class="exercise-entry">
-      <span class="exercise-entry-icon" aria-hidden="true">🏃</span>
-      <strong class="exercise-entry-title">${escapeHtml(item.title)}</strong>
-      <span class="exercise-entry-calories">${formatNumber(item.calories)} کیلوکالری</span>
+    <div class="exercise-entry-shell">
+      <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
+      <button class="exercise-entry" type="button" data-action="edit-exercise" data-id="${escapeHtml(item.id)}" aria-label="ویرایش فعالیت ${escapeHtml(item.title)}">
+        <span class="exercise-entry-icon" aria-hidden="true">🏃</span>
+        <strong class="exercise-entry-title">${escapeHtml(item.title)}</strong>
+        <span class="exercise-entry-calories">${formatNumber(item.calories)} کیلوکالری</span>
+      </button>
     </div>`).join("");
   document.getElementById("exerciseEmpty").hidden = exercises.length > 0;
 }
@@ -301,7 +304,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-28", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-29", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -459,25 +462,26 @@ function openQuickCalorie() {
   dialog.querySelector('input[name="calories"]')?.focus();
 }
 
-function openExerciseForm() {
+function openExerciseForm(existingExercise = null) {
   dialog.classList.remove("picker-dialog");
+  const editing = Boolean(existingExercise);
   const dateLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate));
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M8 8l-4 4 4 4m8-8 4 4-4 4"/></svg></span><div><h2>افزودن فعالیت ورزشی</h2><p>${dateLabel}</p></div></div>
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M8 8l-4 4 4 4m8-8 4 4-4 4"/></svg></span><div><h2>${editing ? "ویرایش فعالیت ورزشی" : "افزودن فعالیت ورزشی"}</h2><p>${dateLabel}</p></div></div>
         <button id="exerciseDialogClose" class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
       </div>
-      <form id="exerciseForm" class="custom-form exercise-form">
-        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required /></label>
+      <form id="exerciseForm" class="custom-form exercise-form" ${editing ? `data-exercise-id="${escapeHtml(existingExercise.id)}"` : ""}>
+        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required ${editing ? `value="${escapeHtml(existingExercise.title)}"` : ""} /></label>
         <label class="custom-field">کالری سوزانده‌شده (کیلوکالری)
           <div class="exercise-calorie-controls">
             <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="1" aria-label="افزایش ۵۰ کالری">+</button>
-            <input id="exerciseCalories" class="portion-input" name="calories" type="text" data-numeric-input inputmode="numeric" required />
+            <input id="exerciseCalories" class="portion-input" name="calories" type="text" data-numeric-input inputmode="numeric" required ${editing ? `value="${formatNumber(existingExercise.calories)}"` : ""} />
             <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="-1" aria-label="کاهش ۵۰ کالری">−</button>
           </div>
         </label>
-        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ثبت فعالیت</button></div>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">${editing ? "ذخیره تغییرات" : "ثبت فعالیت"}</button></div>
       </form>
     </div>`;
   dialog.showModal();
@@ -951,6 +955,28 @@ function removeEntry(entryId) {
   });
 }
 
+function removeExerciseEntry(exerciseId) {
+  const date = selectedDate;
+  const exercises = Array.isArray(state.exerciseLogs[date]) ? [...state.exerciseLogs[date]] : [];
+  const index = exercises.findIndex(item => String(item.id) === String(exerciseId));
+  if (index < 0) return;
+  const [removed] = exercises.splice(index, 1);
+  state.exerciseLogs[date] = exercises;
+  persist();
+  renderDashboard();
+  showToast("فعالیت ورزشی حذف شد.", {
+    label: "واگرد",
+    onClick: () => {
+      const restored = Array.isArray(state.exerciseLogs[date]) ? [...state.exerciseLogs[date]] : [];
+      restored.splice(Math.min(index, restored.length), 0, removed);
+      state.exerciseLogs[date] = restored;
+      persist();
+      renderDashboard();
+      showToast("فعالیت ورزشی بازگردانده شد.");
+    },
+  });
+}
+
 function showToast(message, action = null) {
   document.querySelector(".toast")?.remove();
   const toast = document.createElement("div");
@@ -975,9 +1001,9 @@ function showToast(message, action = null) {
 }
 
 document.addEventListener("pointerdown", event => {
-  const row = event.target.closest?.(".food-entry[data-action='edit-entry']");
+  const row = event.target.closest?.(".food-entry[data-action='edit-entry'], .exercise-entry[data-action='edit-exercise']");
   if (!row || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-  swipeGesture = { row, id: row.dataset.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deltaX: 0, horizontal: false, vertical: false };
+  swipeGesture = { row, id: row.dataset.id, action: row.dataset.action, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deltaX: 0, horizontal: false, vertical: false };
   try { row.setPointerCapture(event.pointerId); } catch (_) {}
 }, { passive: true });
 
@@ -1012,7 +1038,10 @@ document.addEventListener("pointerup", event => {
   if (!gesture.horizontal) return;
   suppressEntryClickUntil = Date.now() + 450;
   const threshold = Math.min(120, Math.max(88, gesture.row.offsetWidth * 0.28));
-  if (Math.abs(gesture.deltaX) >= threshold) removeEntry(gesture.id);
+  if (Math.abs(gesture.deltaX) >= threshold) {
+    if (gesture.action === "edit-entry") removeEntry(gesture.id);
+    if (gesture.action === "edit-exercise") removeExerciseEntry(gesture.id);
+  }
 });
 
 document.addEventListener("pointercancel", event => {
@@ -1063,6 +1092,11 @@ document.addEventListener("click", async event => {
   if (action === "edit-entry") {
     if (Date.now() < suppressEntryClickUntil) return;
     openEditEntry(target.dataset.id);
+  }
+  if (action === "edit-exercise") {
+    if (Date.now() < suppressEntryClickUntil) return;
+    const exercise = exercisesForSelectedDate().find(item => String(item.id) === String(target.dataset.id));
+    if (exercise) openExerciseForm(exercise);
   }
   if (action === "close-dialog") closeDialog();
   if (action === "open-quick-calorie") openQuickCalorie();
@@ -1255,17 +1289,29 @@ document.addEventListener("submit", event => {
       showToast("عنوان و کالری سوزانده‌شده را وارد کنید.");
       return;
     }
-    if (!state.exerciseLogs[selectedDate]) state.exerciseLogs[selectedDate] = [];
-    state.exerciseLogs[selectedDate].push({
-      id: `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title: title.slice(0, 80),
-      calories,
-      createdAt: new Date().toISOString(),
-    });
+    const exerciseId = event.target.dataset.exerciseId;
+    if (exerciseId) {
+      const exercise = exercisesForSelectedDate().find(item => String(item.id) === String(exerciseId));
+      if (!exercise) {
+        showToast("فعالیت ورزشی پیدا نشد.");
+        return;
+      }
+      exercise.title = title.slice(0, 80);
+      exercise.calories = calories;
+      exercise.updatedAt = new Date().toISOString();
+    } else {
+      if (!state.exerciseLogs[selectedDate]) state.exerciseLogs[selectedDate] = [];
+      state.exerciseLogs[selectedDate].push({
+        id: `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title: title.slice(0, 80),
+        calories,
+        createdAt: new Date().toISOString(),
+      });
+    }
     persist();
     dialog.close();
     renderDashboard();
-    showToast("فعالیت ورزشی ثبت شد.");
+    showToast(exerciseId ? "فعالیت ورزشی ویرایش شد." : "فعالیت ورزشی ثبت شد.");
     return;
   }
   if (event.target.id !== "customFoodForm") return;
@@ -1341,7 +1387,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-28").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-29").catch(() => {}));
 }
 
 applyTheme(activeTheme);
