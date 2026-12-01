@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۵";
+const APP_VERSION = "۱.۳.۶";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -197,10 +197,13 @@ function exercisesForSelectedDate() {
   return Array.isArray(state.exerciseLogs[selectedDate]) ? state.exerciseLogs[selectedDate] : [];
 }
 
+function exerciseCaloriesForSelectedDate() {
+  return exercisesForSelectedDate().reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0);
+}
+
 function renderExerciseSection() {
   const exercises = exercisesForSelectedDate();
-  const total = exercises.reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0);
-  document.getElementById("exerciseTotal").textContent = formatNumber(total);
+  document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForSelectedDate());
   document.getElementById("exerciseEntries").innerHTML = exercises.map(item => `
     <div class="exercise-entry">
       <span class="exercise-entry-icon" aria-hidden="true">🏃</span>
@@ -229,9 +232,10 @@ function renderDashboard() {
   document.getElementById("goToday").hidden = selectedDate === today;
 
   const totals = totalsForSelectedDate();
+  const exerciseCalories = exerciseCaloriesForSelectedDate();
   const metricNames = { calories: "کالری", protein: "پروتئین", carbs: "کربوهیدرات", fat: "چربی" };
   const metricGoals = {
-    calories: Number(state.goal) || DEFAULT_GOAL,
+    calories: (Number(state.goal) || DEFAULT_GOAL) + exerciseCalories,
     protein: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
     carbs: Number(state.carbsGoal) || DEFAULT_CARBS_GOAL,
     fat: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
@@ -252,7 +256,7 @@ function renderDashboard() {
   document.getElementById("remainingUnit").textContent = showingCalories ? "کیلوکالری" : "گرم";
   document.getElementById("consumedCalories").textContent = formatNumber(consumed);
   document.getElementById("ringCaption").textContent = showingCalories ? "مصرف‌شده" : `از ${formatNumber(goal)} گرم`;
-  document.getElementById("goalLabel").textContent = showingCalories ? "هدف روزانه" : `هدف ${metricName}`;
+  document.getElementById("goalLabel").textContent = showingCalories ? (exerciseCalories > 0 ? "هدف روزانه + ورزش" : "هدف روزانه") : `هدف ${metricName}`;
   document.getElementById("goalCalories").textContent = formatNumber(goal);
   document.getElementById("goalUnit").textContent = showingCalories ? "" : "گرم";
   document.getElementById("proteinTotal").textContent = formatNumber(totals.protein);
@@ -297,7 +301,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-27", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-28", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -608,7 +612,7 @@ function openPortion(food) {
   dialog.classList.remove("picker-dialog");
   selectedFood = food;
   const usesItem = food.unit && food.unit !== "گرم";
-  const initialAmount = usesItem ? 1 : "";
+  const initialAmount = "";
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
@@ -619,13 +623,13 @@ function openPortion(food) {
         <div class="selected-food"><h3>${escapeHtml(food.name)}</h3><p>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</p></div>
         <label class="portion-label" for="portionAmount">میزان مصرف</label>
         <div class="portion-controls">
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="${usesItem ? 1 : 10}" aria-label="کم کردن">−</button>
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="10" aria-label="کم کردن">−</button>
           <input id="portionAmount" class="portion-input" type="text" data-numeric-input value="${initialAmount}" placeholder="۰" inputmode="decimal" />
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="${usesItem ? 1 : 10}" aria-label="زیاد کردن">+</button>
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="10" aria-label="زیاد کردن">+</button>
         </div>
         <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
-          <option value="g" ${usesItem ? "" : "selected"}>گرم</option>
-          ${usesItem ? `<option value="unit" selected>${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
+          <option value="g" selected>گرم</option>
+          ${usesItem ? `<option value="unit">${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
         </select>
         <div class="portion-preview"><span>کالری این مقدار</span><strong id="portionCalories">${formatNumber(foodCalories(food) * initialAmount / 100)} کالری</strong></div>
         <div class="nutrition-preview"><span>پروتئین <b id="portionProtein">${formatNumber(food.protein || 0)} گرم</b></span><span>کربوهیدرات <b id="portionCarbs">${formatNumber(food.carbs || 0)} گرم</b></span><span>چربی <b id="portionFat">${formatNumber(food.fat || 0)} گرم</b></span></div>
@@ -633,6 +637,13 @@ function openPortion(food) {
       </div>
     </div>`;
   updatePortionPreview();
+}
+
+function updatePortionSteps() {
+  const step = dialog.querySelector("#portionUnit")?.value === "unit" ? 1 : 10;
+  dialog.querySelectorAll('[data-action="adjust-portion"]').forEach(button => {
+    button.dataset.step = String(step);
+  });
 }
 
 function updatePortionPreview() {
@@ -1145,7 +1156,10 @@ document.addEventListener("input", event => {
 });
 
 document.addEventListener("change", event => {
-  if (event.target.id === "portionUnit") updatePortionPreview();
+  if (event.target.id === "portionUnit") {
+    updatePortionSteps();
+    updatePortionPreview();
+  }
 });
 
 document.addEventListener("submit", event => {
@@ -1327,7 +1341,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-27").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-28").catch(() => {}));
 }
 
 applyTheme(activeTheme);
