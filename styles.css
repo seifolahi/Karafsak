@@ -106,6 +106,23 @@ h1, h2, p { margin: 0; }
 .fat-dot { background: #8eaee9; }
 
 .meal-list { display: grid; gap: 12px; margin-top: 24px; }
+.exercise-section { margin-top: 14px; padding: 17px; border: 1px solid #e7ece8; border-radius: 19px; background: var(--white); box-shadow: 0 3px 14px rgba(35, 48, 39, .025); }
+.exercise-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.exercise-summary { min-width: 0; display: grid; gap: 7px; }
+.exercise-summary h2 { font-size: 13px; font-weight: 750; }
+.exercise-summary p { display: flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 10px; }
+.exercise-summary strong { color: var(--green-dark); font-size: 15px; font-variant-numeric: tabular-nums; }
+.exercise-add { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border: 1px solid #dcefe3; border-radius: 11px; background: #f7fcf9; color: var(--green-dark); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.exercise-add svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.exercise-entries { display: grid; }
+.exercise-entry { min-height: 48px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eff2ef; }
+.exercise-entry-icon { font-size: 17px; }
+.exercise-entry-title { overflow: hidden; color: #48534b; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.exercise-entry-calories { color: var(--green-dark); font-size: 10px; font-weight: 650; white-space: nowrap; }
+.exercise-empty { margin-top: 12px; padding: 12px; border-radius: 12px; background: #f8faf8; color: #99a19b; text-align: center; font-size: 10px; }
+.exercise-form { gap: 15px; }
+.exercise-calorie-controls { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; direction: rtl; }
+.exercise-stepper-button { width: 44px; height: 46px; font-size: 21px; }
 .meal-card { overflow: hidden; border: 1px solid #ecefed; border-radius: 19px; background: var(--white); box-shadow: 0 3px 14px rgba(35, 48, 39, .025); }
 .meal-card.snack-meal { border-color: #e8ece9; background: #f3f5f3; box-shadow: none; }
 .meal-head { min-height: 77px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 11px; padding: 13px 15px; }
@@ -319,6 +336,11 @@ h1, h2, p { margin: 0; }
 :root[data-theme="dark"] .macro-item small { color: #9ba69e; }
 :root[data-theme="dark"] .macro-button:hover { background: #28322c; }
 :root[data-theme="dark"] .meal-card { border-color: #333c36; background: #222925; box-shadow: 0 3px 14px rgba(0, 0, 0, .12); }
+:root[data-theme="dark"] .exercise-section { border-color: #333c36; background: #222925; box-shadow: 0 3px 14px rgba(0, 0, 0, .12); }
+:root[data-theme="dark"] .exercise-entry { border-color: #343d37; }
+:root[data-theme="dark"] .exercise-entry-title { color: #e3eae5; }
+:root[data-theme="dark"] .exercise-empty { background: #1c221e; color: #a6b0a9; }
+:root[data-theme="dark"] .exercise-add { border-color: #405c49; background: #242f28; color: var(--green-dark); }
 :root[data-theme="dark"] .meal-card.snack-meal { border-color: #2b332d; background: #1c221e; box-shadow: none; }
 :root[data-theme="dark"] .meal-icon { background: #2a382f; }
 :root[data-theme="dark"] .snack-meal .meal-icon { background: #232a25; }

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۳.۳";
+const APP_VERSION = "۱.۳.۴";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
@@ -65,7 +65,7 @@ const meals = [
 ];
 
 function freshState() {
-  return { goal: DEFAULT_GOAL, proteinGoal: DEFAULT_PROTEIN_GOAL, carbsGoal: DEFAULT_CARBS_GOAL, fatGoal: DEFAULT_FAT_GOAL, entries: {}, favorites: [], customFoods: [], usage: {} };
+  return { goal: DEFAULT_GOAL, proteinGoal: DEFAULT_PROTEIN_GOAL, carbsGoal: DEFAULT_CARBS_GOAL, fatGoal: DEFAULT_FAT_GOAL, entries: {}, exerciseLogs: {}, favorites: [], customFoods: [], usage: {} };
 }
 
 function loadState() {
@@ -80,6 +80,7 @@ function loadState() {
       carbsGoal: Number(saved.carbsGoal) > 0 ? Math.min(9999, Number(saved.carbsGoal)) : DEFAULT_CARBS_GOAL,
       fatGoal: Number(saved.fatGoal) > 0 ? Math.min(9999, Number(saved.fatGoal)) : DEFAULT_FAT_GOAL,
       entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
+      exerciseLogs: saved.exerciseLogs && typeof saved.exerciseLogs === "object" ? saved.exerciseLogs : {},
       favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
       customFoods: Array.isArray(saved.customFoods) ? saved.customFoods : [],
       usage: saved.usage && typeof saved.usage === "object" ? saved.usage : {},
@@ -192,6 +193,23 @@ function entriesForSelectedDate() {
   return Array.isArray(state.entries[selectedDate]) ? state.entries[selectedDate] : [];
 }
 
+function exercisesForSelectedDate() {
+  return Array.isArray(state.exerciseLogs[selectedDate]) ? state.exerciseLogs[selectedDate] : [];
+}
+
+function renderExerciseSection() {
+  const exercises = exercisesForSelectedDate();
+  const total = exercises.reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0);
+  document.getElementById("exerciseTotal").textContent = formatNumber(total);
+  document.getElementById("exerciseEntries").innerHTML = exercises.map(item => `
+    <div class="exercise-entry">
+      <span class="exercise-entry-icon" aria-hidden="true">🏃</span>
+      <strong class="exercise-entry-title">${escapeHtml(item.title)}</strong>
+      <span class="exercise-entry-calories">${formatNumber(item.calories)} کیلوکالری</span>
+    </div>`).join("");
+  document.getElementById("exerciseEmpty").hidden = exercises.length > 0;
+}
+
 function totalsForSelectedDate() {
   return entriesForSelectedDate().reduce((totals, entry) => {
     totals.calories += Number(entry.calories) || 0;
@@ -274,11 +292,12 @@ function renderDashboard() {
         </button>
       </article>`;
   }).join("");
+  renderExerciseSection();
 }
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-25", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-26", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -434,6 +453,31 @@ function openQuickCalorie() {
       </form>
     </div>`;
   dialog.querySelector('input[name="calories"]')?.focus();
+}
+
+function openExerciseForm() {
+  dialog.classList.remove("picker-dialog");
+  const dateLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate));
+  dialog.innerHTML = `
+    <div class="sheet-content">
+      <div class="sheet-header">
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M8 8l-4 4 4 4m8-8 4 4-4 4"/></svg></span><div><h2>افزودن فعالیت ورزشی</h2><p>${dateLabel}</p></div></div>
+        <button id="exerciseDialogClose" class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+      </div>
+      <form id="exerciseForm" class="custom-form exercise-form">
+        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required /></label>
+        <label class="custom-field">کالری سوزانده‌شده (کیلوکالری)
+          <div class="exercise-calorie-controls">
+            <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="1" aria-label="افزایش ۵۰ کالری">+</button>
+            <input id="exerciseCalories" class="portion-input" name="calories" type="text" data-numeric-input inputmode="numeric" required />
+            <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="-1" aria-label="کاهش ۵۰ کالری">−</button>
+          </div>
+        </label>
+        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ثبت فعالیت</button></div>
+      </form>
+    </div>`;
+  dialog.showModal();
+  dialog.querySelector("#exerciseDialogClose")?.focus({ preventScroll: true });
 }
 
 function openGoalSettings() {
@@ -747,7 +791,7 @@ function downloadBackup() {
   const today = localDateKey(new Date());
   const payload = {
     app: "karafsak",
-    version: 4,
+    version: 5,
     day: today,
     goal: Number(state.goal) || DEFAULT_GOAL,
     proteinGoal: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
@@ -755,6 +799,7 @@ function downloadBackup() {
     fatGoal: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
     backedUpAt: new Date().toISOString(),
     todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
+    todayExercises: Array.isArray(state.exerciseLogs[today]) ? state.exerciseLogs[today] : [],
     favorites: state.favorites,
     customFoods: state.customFoods,
   };
@@ -793,7 +838,7 @@ async function shareApp() {
 }
 
 function restoreBackup(payload) {
-  const supportedVersion = payload?.version === 1 || payload?.version === 2 || payload?.version === 3 || payload?.version === 4;
+  const supportedVersion = payload?.version === 1 || payload?.version === 2 || payload?.version === 3 || payload?.version === 4 || payload?.version === 5;
   const backupGoalValue = Number(payload?.goal);
   const hasBackupGoal = Number.isFinite(backupGoalValue) && backupGoalValue > 0;
   const backupProteinGoalValue = Number(payload?.proteinGoal);
@@ -803,7 +848,7 @@ function restoreBackup(payload) {
   const backupFatGoalValue = Number(payload?.fatGoal);
   const hasBackupFatGoal = Number.isFinite(backupFatGoalValue) && backupFatGoalValue > 0;
   const supportedApp = payload?.app === "karafsak" || payload?.app === "seh-lari";
-  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version === 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version >= 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || (payload.version >= 5 && !Array.isArray(payload.todayExercises)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
@@ -832,6 +877,15 @@ function restoreBackup(payload) {
       createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
     };
   }).filter(Boolean);
+  const exercises = payload.version >= 5 ? payload.todayExercises.map((item, index) => {
+    if (!item || typeof item !== "object" || !String(item.title || "").trim() || !Number.isFinite(Number(item.calories)) || Number(item.calories) <= 0) return null;
+    return {
+      id: String(item.id || `restored-exercise-${Date.now()}-${index}`),
+      title: String(item.title).trim().slice(0, 80),
+      calories: Math.min(99999, Math.round(asNumber(item.calories))),
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+    };
+  }).filter(Boolean) : null;
   const favorites = [...new Set(payload.favorites.filter(id => typeof id === "string" && id.trim()).map(id => id.trim()))];
   const customFoods = payload.customFoods.filter(food => food && typeof food === "object" && String(food.id || "").trim() && String(food.name || "").trim()).map(food => ({
     id: String(food.id),
@@ -845,9 +899,11 @@ function restoreBackup(payload) {
     gramsPerUnit: 1,
     custom: true,
   }));
-  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${goalNotice} غذاهای روزهای دیگر حفظ می‌شوند. ادامه می‌دهید؟`;
+  const exerciseNotice = exercises ? "فعالیت‌های ورزشی امروز هم از فایل بازیابی می‌شوند." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
+  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} غذاهای روزهای دیگر حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
   state.entries[today] = entries;
+  if (exercises) state.exerciseLogs[today] = exercises;
   state.favorites = favorites;
   state.customFoods = customFoods;
   state.goal = restoredGoal;
@@ -977,6 +1033,7 @@ document.addEventListener("click", async event => {
   if (action === "delete-all-data") clearAllData();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
+  if (action === "add-exercise") openExerciseForm();
   if (action === "edit-custom-food") {
     const food = state.customFoods.find(item => String(item.id) === String(target.dataset.id));
     if (food) openCustomFoodForm(food);
@@ -1039,6 +1096,12 @@ document.addEventListener("click", async event => {
     const nextAmount = Math.max(0, asNumber(input.value) + Number(target.dataset.delta) * step);
     input.value = nextAmount === 0 ? "" : String(nextAmount);
     updatePortionPreview();
+  }
+  if (action === "adjust-exercise-calories") {
+    const input = dialog.querySelector("#exerciseCalories");
+    if (!input) return;
+    const nextCalories = Math.max(0, Math.min(99999, asNumber(input.value) + Number(target.dataset.delta) * 50));
+    input.value = nextCalories === 0 ? "" : String(nextCalories);
   }
   if (action === "save-food-entry") addSelectedFood();
 });
@@ -1169,6 +1232,28 @@ document.addEventListener("submit", event => {
     showToast("کالری به وعده اضافه شد.");
     return;
   }
+  if (event.target.id === "exerciseForm") {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const title = String(form.get("title") || "").trim();
+    const calories = Math.min(99999, Math.round(asNumber(form.get("calories"))));
+    if (!title || calories <= 0) {
+      showToast("عنوان و کالری سوزانده‌شده را وارد کنید.");
+      return;
+    }
+    if (!state.exerciseLogs[selectedDate]) state.exerciseLogs[selectedDate] = [];
+    state.exerciseLogs[selectedDate].push({
+      id: `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: title.slice(0, 80),
+      calories,
+      createdAt: new Date().toISOString(),
+    });
+    persist();
+    dialog.close();
+    renderDashboard();
+    showToast("فعالیت ورزشی ثبت شد.");
+    return;
+  }
   if (event.target.id !== "customFoodForm") return;
   event.preventDefault();
   const form = new FormData(event.target);
@@ -1242,7 +1327,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-25").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-26").catch(() => {}));
 }
 
 applyTheme(activeTheme);

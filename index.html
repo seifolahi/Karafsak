@@ -7,10 +7,10 @@
     <meta name="apple-mobile-web-app-title" content="کرفسک" />
     <meta name="description" content="کرفسک؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
     <script>try { const savedTheme = localStorage.getItem("karafsak-theme") ?? localStorage.getItem("seh-lari-theme"); if (savedTheme && !localStorage.getItem("karafsak-theme")) localStorage.setItem("karafsak-theme", savedTheme); document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light"; } catch (_) {}</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1201-25" />
-    <link rel="icon" href="./icon.svg?v=2026-1201-25" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1201-26" />
+    <link rel="icon" href="./icon.svg?v=2026-1201-26" type="image/svg+xml" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1201-25" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1201-26" />
   </head>
   <body>
     <div class="app-shell">
@@ -22,7 +22,7 @@
           <h1>کرفسک</h1>
         </div>
         <div class="topbar-actions">
-          <img class="brand-mark" src="./icon.svg?v=2026-1201-25" alt="کرفسک" />
+          <img class="brand-mark" src="./icon.svg?v=2026-1201-26" alt="کرفسک" />
           <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
             <span>نصب</span>
@@ -69,6 +69,21 @@
 
         <section id="mealList" class="meal-list" aria-label="وعده‌های غذایی"></section>
 
+        <section class="exercise-section" aria-labelledby="exerciseTitle">
+          <div class="exercise-header">
+            <div class="exercise-summary">
+              <h2 id="exerciseTitle">فعالیت‌های ورزشی</h2>
+              <p><strong id="exerciseTotal">۰</strong><span>کیلوکالری سوزانده‌شده</span></p>
+            </div>
+            <button class="exercise-add" type="button" data-action="add-exercise">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              افزودن فعالیت
+            </button>
+          </div>
+          <div id="exerciseEntries" class="exercise-entries"></div>
+          <p id="exerciseEmpty" class="exercise-empty">فعالیتی برای این روز ثبت نشده است.</p>
+        </section>
+
         <p class="app-version">نسخهٔ <span id="appVersion"></span></p>
       </main>
     </div>
@@ -103,7 +118,7 @@
         <div class="drawer-actions">
           <button class="drawer-action" type="button" data-action="backup-data">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
-            <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>غذاهای امروز، هدف‌ها و فهرست‌های شخصی</small></span>
+            <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>غذا و ورزش امروز، هدف‌ها و فهرست‌های شخصی</small></span>
           </button>
           <button class="drawer-action" type="button" data-action="restore-data">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
@@ -113,7 +128,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
             <span class="drawer-action-copy"><strong>حذف همه اطلاعات</strong><small>غذاها، هدف‌ها و فهرست‌های شخصی</small></span>
           </button>
-          <p class="drawer-note">غذاهای روزهای دیگر در فایل پشتیبان قرار نمی‌گیرند.</p>
+          <p class="drawer-note">ثبت‌های روزهای دیگر در فایل پشتیبان قرار نمی‌گیرند.</p>
         </div>
       </section>
       <section class="drawer-section" aria-labelledby="drawerShareTitle">
@@ -129,6 +144,6 @@
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1201-25" defer></script>
+    <script src="./app.js?v=2026-1201-26" defer></script>
   </body>
 </html>
