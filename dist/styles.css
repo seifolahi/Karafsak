@@ -108,7 +108,7 @@ h1, h2, p { margin: 0; }
 .section-heading { margin: 24px 4px 10px; color: var(--md-on-surface); font-size: 14px; font-weight: 750; }
 .meal-list { display: grid; gap: 12px; margin-top: 0; }
 .exercise-section { margin-top: 0; padding: 17px; border: 1px solid #e7ece8; border-radius: 19px; background: var(--white); box-shadow: 0 3px 14px rgba(35, 48, 39, .025); }
-.exercise-section-title { margin-top: 22px; }
+.exercise-section-title { margin-top: 28px; }
 .exercise-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .exercise-summary { min-width: 0; display: grid; gap: 7px; }
 .exercise-summary h2 { font-size: 13px; font-weight: 750; }
