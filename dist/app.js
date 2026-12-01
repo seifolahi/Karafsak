@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۵.۳";
+const APP_VERSION = "۱.۵.۴";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -109,6 +109,7 @@ let catalogLoaded = false;
 let activeMeal = "breakfast";
 let activeCategory = null;
 let activeTab = "all";
+let pickerReturnState = null;
 let activeProgressMetric = "calories";
 let selectedFood = null;
 let deferredInstallPrompt = null;
@@ -338,7 +339,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-37", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-38", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -446,11 +447,29 @@ function renderCatalogContent() {
   }).join("");
 }
 
-function openPicker(mealId, initialTab = "all") {
+function capturePickerReturnState() {
+  const content = dialog.querySelector("#catalogContent");
+  if (!content) return null;
+  return {
+    tab: activeTab,
+    category: activeCategory,
+    query: dialog.querySelector("#foodSearch")?.value || "",
+    scrollTop: content.scrollTop,
+  };
+}
+
+function returnToPicker(fallbackTab = "all") {
+  const restore = pickerReturnState;
+  pickerReturnState = null;
+  openPicker(activeMeal, restore?.tab || fallbackTab, restore);
+}
+
+function openPicker(mealId, initialTab = "all", restore = null) {
   dialog.classList.add("picker-dialog");
   activeMeal = mealId;
-  activeCategory = null;
-  activeTab = ["all", "favorites", "custom"].includes(initialTab) ? initialTab : "all";
+  activeCategory = restore?.category || null;
+  const requestedTab = restore?.tab || initialTab;
+  activeTab = ["all", "favorites", "custom"].includes(requestedTab) ? requestedTab : "all";
   const meal = meals.find(item => item.id === mealId) || meals[0];
   dialog.innerHTML = `
     <div class="sheet-content picker-sheet">
@@ -461,7 +480,7 @@ function openPicker(mealId, initialTab = "all") {
           <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
         </div>
       </div>
-      <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="foodSearch" class="search-input" type="search" placeholder="غذای مورد نظر خود را جست‌وجو کنید" autocomplete="off" /></label>
+      <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="foodSearch" class="search-input" type="search" placeholder="غذای مورد نظر خود را جست‌وجو کنید" autocomplete="off" value="${escapeHtml(restore?.query || "")}" /></label>
       <div class="food-tabs" role="tablist" aria-label="فهرست غذا">
         <button class="food-tab ${activeTab === "all" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "all"}" data-action="switch-tab" data-tab="all">همه</button>
         <button class="food-tab ${activeTab === "favorites" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "favorites"}" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
@@ -471,9 +490,14 @@ function openPicker(mealId, initialTab = "all") {
     </div>`;
   renderCatalogContent();
   dialog.showModal();
+  if (restore) requestAnimationFrame(() => {
+    const content = dialog.querySelector("#catalogContent");
+    if (content) content.scrollTop = Math.max(0, Number(restore.scrollTop) || 0);
+  });
 }
 
 function openQuickCalorie() {
+  pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   const meal = meals.find(item => item.id === activeMeal) || meals[0];
   dialog.innerHTML = `
@@ -647,6 +671,7 @@ function openSmartGoalSettings() {
 }
 
 function openPortion(food) {
+  pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   selectedFood = food;
   const usesItem = food.unit && food.unit !== "گرم";
@@ -776,6 +801,7 @@ function updateEditEntryNutrition() {
 }
 
 function openCustomFoodForm(existingFood = null) {
+  pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   const editing = Boolean(existingFood);
   const returnAction = editing ? "back-to-custom" : "back-to-picker";
@@ -803,6 +829,7 @@ function closeDialog() {
   dialog.close();
   dialog.classList.remove("picker-dialog");
   selectedFood = null;
+  pickerReturnState = null;
 }
 
 function setDrawerOpen(open) {
@@ -1146,8 +1173,8 @@ document.addEventListener("click", async event => {
     renderDashboard();
   }
   if (action === "open-custom") openCustomFoodForm();
-  if (action === "back-to-picker") openPicker(activeMeal);
-  if (action === "back-to-custom") openPicker(activeMeal, "custom");
+  if (action === "back-to-picker") returnToPicker("all");
+  if (action === "back-to-custom") returnToPicker("custom");
   if (action === "choose-food") {
     const food = allFoods().find(item => String(item.id) === String(target.dataset.id));
     if (food) openPortion(food);
@@ -1426,7 +1453,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-37").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-38").catch(() => {}));
 }
 
 applyPalette(activePalette);
