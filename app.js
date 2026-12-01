@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۵.۴";
+const APP_VERSION = "۱.۵.۵";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -339,7 +339,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-38", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-39", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -531,7 +531,7 @@ function openExerciseForm(existingExercise = null) {
         <button id="exerciseDialogClose" class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
       </div>
       <form id="exerciseForm" class="custom-form exercise-form" ${editing ? `data-exercise-id="${escapeHtml(existingExercise.id)}"` : ""}>
-        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required ${editing ? `value="${escapeHtml(existingExercise.title)}"` : ""} /></label>
+        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required value="${escapeHtml(editing ? existingExercise.title : "پیاده‌روی")}" /></label>
         <label class="custom-field">کالری سوزانده‌شده (کیلوکالری)
           <div class="exercise-calorie-controls">
             <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="1" aria-label="افزایش ۵۰ کالری">+</button>
@@ -699,6 +699,7 @@ function openPortion(food) {
         <button class="primary-button" type="button" data-action="save-food-entry">ثبت در ${meals.find(item => item.id === activeMeal)?.title || "وعده"}</button>
       </div>
     </div>`;
+  updatePortionSteps();
   updatePortionPreview();
 }
 
@@ -1203,7 +1204,7 @@ document.addEventListener("click", async event => {
   if (action === "adjust-portion") {
     const input = dialog.querySelector("#portionAmount");
     if (!input) return;
-    const step = Number(target.dataset.step) || 10;
+    const step = dialog.querySelector("#portionUnit")?.value === "unit" ? 1 : 10;
     const nextAmount = Math.max(0, asNumber(input.value) + Number(target.dataset.delta) * step);
     input.value = nextAmount === 0 ? "" : String(nextAmount);
     updatePortionPreview();
@@ -1453,7 +1454,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-38").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-39").catch(() => {}));
 }
 
 applyPalette(activePalette);
