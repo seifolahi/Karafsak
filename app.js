@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۵.۲";
+const APP_VERSION = "۱.۵.۳";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -338,7 +338,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-36", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-37", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -481,7 +481,7 @@ function openQuickCalorie() {
       <div class="sheet-header">
         <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg></span><div><h2>ثبت سریع کالری</h2><p>برای ${meal.title}</p></div></div>
         <div class="sheet-actions">
-          <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت">‹</button>
+          <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
           <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
         </div>
       </div>
@@ -655,7 +655,7 @@ function openPortion(food) {
     <div class="sheet-content">
       <div class="sheet-header">
         <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>افزودن ${meals.find(item => item.id === activeMeal)?.title || "غذا"}</h2><p>مقدار مصرف را وارد کنید</p></div></div>
-        <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت">‹</button>
+        <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       </div>
       <div class="portion-form">
         <div class="selected-food"><h3>${escapeHtml(food.name)}</h3><p>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</p></div>
@@ -783,7 +783,7 @@ function openCustomFoodForm(existingFood = null) {
     <div class="sheet-content">
       <div class="sheet-header">
         <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><div><h2>${editing ? "ویرایش غذای شخصی" : "ثبت غذای شخصی"}</h2><p>کالری و مقدار هر ۱۰۰ گرم را وارد کنید</p></div></div>
-        <button class="close-button" type="button" data-action="${returnAction}" aria-label="بازگشت">‹</button>
+        <button class="close-button" type="button" data-action="${returnAction}" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       </div>
       <form id="customFoodForm" class="custom-form" ${editing ? `data-food-id="${escapeHtml(existingFood.id)}"` : ""}>
         <label class="custom-field">نام غذا<input name="name" type="text" maxlength="60" required placeholder="مثلا: خوراک خانگی" value="${editing ? escapeHtml(existingFood.name) : ""}" /></label>
@@ -1426,7 +1426,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-36").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-37").catch(() => {}));
 }
 
 applyPalette(activePalette);
