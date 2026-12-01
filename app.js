@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۵.۸";
+const APP_VERSION = "۱.۵.۹";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -112,9 +112,6 @@ let activeTab = "all";
 let pickerReturnState = null;
 let voiceRecognition = null;
 let voiceListening = false;
-let voiceStartPending = false;
-let voiceStartAttempt = 0;
-let voiceMicrophoneStream = null;
 let voiceFoods = [];
 let voiceFoodCandidateCache = null;
 let activeProgressMetric = "calories";
@@ -665,7 +662,7 @@ function updateVoiceControls() {
   const stop = dialog.querySelector('[data-action="stop-voice-recognition"]');
   const add = dialog.querySelector("#voiceAddButton");
   const transcript = dialog.querySelector("#voiceFoodTranscript");
-  if (start) start.disabled = voiceListening || voiceStartPending;
+  if (start) start.disabled = voiceListening;
   if (stop) stop.disabled = !voiceListening;
   if (add) add.disabled = !voiceFoods.length || voiceListening;
   if (transcript) transcript.readOnly = voiceListening;
@@ -734,7 +731,7 @@ function renderVoiceFoodDialog() {
           <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
         </div>
       </div>
-      <p class="voice-intro">غذاها را همراه مقدارشان بگویید؛ مثلاً «دو عدد تخم‌مرغ آب‌پز و یک لیوان شیر». با زدن شروع شنیدن، درخواست دسترسی میکروفون به مرورگر فرستاده می‌شود؛ تشخیص گفتار فارسی هم به سرویس گفتار مرورگر نیاز دارد.</p>
+      <p class="voice-intro">غذاها را همراه مقدارشان بگویید؛ مثلاً «دو عدد تخم‌مرغ آب‌پز و یک لیوان شیر». با زدن شروع شنیدن، مرورگر درخواست دسترسی میکروفون می‌کند. روی گوشی، هر بار یک بخش گفتار دریافت می‌شود؛ برای گفتن فهرست غذاها آن‌ها را در یک جمله بگویید.</p>
       <div id="voiceStatus" class="voice-status" role="status" aria-live="polite">برای شروع، دکمهٔ شنیدن را بزنید یا متن را دستی وارد کنید.</div>
       <div class="voice-control-row">
         <button class="primary-button voice-start-button" type="button" data-action="start-voice-recognition"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></svg>شروع شنیدن</button>
@@ -757,86 +754,27 @@ function openVoiceFoodLogging() {
   renderVoiceFoodDialog();
 }
 
-function stopVoiceMicrophone() {
-  if (!voiceMicrophoneStream) return;
-  voiceMicrophoneStream.getTracks().forEach(track => track.stop());
-  voiceMicrophoneStream = null;
-}
-
-function microphonePermissionError(error) {
-  if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
-    return "دسترسی میکروفون رد شده یا قبلاً مسدود شده است. مجوز میکروفون این سایت را از تنظیمات مرورگر روی «مجاز» بگذارید و دوباره تلاش کنید.";
-  }
-  if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") {
-    return "میکروفونی روی این دستگاه پیدا نشد.";
-  }
-  if (error?.name === "NotReadableError" || error?.name === "TrackStartError") {
-    return "میکروفون در دسترس نیست؛ دسترسی برنامه به میکروفون را در تنظیمات دستگاه بررسی کنید.";
-  }
-  if (!window.isSecureContext) return "برای استفاده از میکروفون، سایت باید با اتصال امن HTTPS باز شود.";
-  return "دسترسی به میکروفون ممکن نشد؛ مجوز مرورگر و تنظیمات دستگاه را بررسی کنید.";
-}
-
-async function startVoiceRecognition() {
-  if (voiceRecognition || voiceStartPending) return;
+function startVoiceRecognition() {
+  if (voiceRecognition) return;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     setVoiceStatus("این مرورگر تشخیص گفتار را پشتیبانی نمی‌کند؛ متن را در کادر وارد کنید تا غذاها پیدا شوند.", "warning");
     return;
   }
-  if (!window.isSecureContext) {
-    setVoiceStatus("برای درخواست میکروفون، سایت باید با اتصال امن HTTPS باز شود. متن را می‌توانید دستی وارد کنید.", "warning");
-    return;
-  }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    setVoiceStatus("این مرورگر امکان درخواست مستقیم دسترسی میکروفون را ندارد. سایت را در مرورگر به‌روز باز کنید یا متن را دستی وارد کنید.", "warning");
-    return;
-  }
-
-  const attempt = ++voiceStartAttempt;
-  voiceStartPending = true;
-  updateVoiceControls();
-  setVoiceStatus("در حال بررسی مجوز و درخواست دسترسی میکروفون…", "listening");
-
-  let microphoneStream;
-  try {
-    // Call getUserMedia before the first await so the tap remains a direct permission gesture.
-    microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-  } catch (error) {
-    if (attempt !== voiceStartAttempt) return;
-    voiceStartPending = false;
-    let permission;
-    try { permission = await navigator.permissions?.query?.({ name: "microphone" }); } catch (_) {}
-    const message = permission?.state === "denied"
-      ? "مجوز میکروفون قبلاً برای این سایت مسدود شده است؛ مرورگر در این حالت پنجرهٔ اجازه را دوباره نشان نمی‌دهد. از تنظیمات سایت، میکروفون را روی «مجاز» بگذارید."
-      : microphonePermissionError(error);
-    setVoiceStatus(message, "warning");
-    updateVoiceControls();
-    return;
-  }
-  if (attempt !== voiceStartAttempt || !dialog.open) {
-    microphoneStream.getTracks().forEach(track => track.stop());
-    voiceStartPending = false;
-    updateVoiceControls();
-    return;
-  }
-
   const baseTranscript = dialog.querySelector("#voiceFoodTranscript")?.value.trim() || "";
   let recognition;
   try {
     recognition = new Recognition();
   } catch (_) {
-    microphoneStream.getTracks().forEach(track => track.stop());
-    voiceStartPending = false;
     setVoiceStatus("ساخت سرویس تشخیص گفتار ممکن نشد؛ متن را در کادر وارد کنید.", "warning");
     updateVoiceControls();
     return;
   }
-  voiceMicrophoneStream = microphoneStream;
   voiceRecognition = recognition;
-  voiceListening = false;
+  voiceListening = true;
   recognition.lang = "fa-IR";
-  recognition.continuous = true;
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  recognition.continuous = !isMobile;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
   recognition.onresult = event => {
@@ -851,17 +789,15 @@ async function startVoiceRecognition() {
   recognition.onerror = event => {
     if (voiceRecognition !== recognition) return;
     const errors = {
-      "not-allowed": "میکروفون باز شد، اما مرورگر شروع تشخیص گفتار را مسدود کرد. پشتیبانی سرویس گفتار مرورگر و تنظیمات حریم خصوصی را بررسی کنید.",
-      "service-not-allowed": "مجوز میکروفون دریافت شد، اما سرویس تشخیص گفتار فارسی در این مرورگر در دسترس یا مجاز نیست. مرورگر و سرویس گفتار دستگاه را به‌روز کنید یا متن را دستی وارد کنید.",
-      network: "میکروفون مجاز است، اما سرویس تشخیص گفتار به شبکه دسترسی ندارد؛ اتصال اینترنت را بررسی کنید.",
+      "not-allowed": "دسترسی میکروفون یا تشخیص گفتار رد شد. مجوز میکروفون این سایت را در تنظیمات مرورگر روی «مجاز» بگذارید و دوباره تلاش کنید.",
+      "service-not-allowed": "سرویس تشخیص گفتار فارسی در این مرورگر در دسترس یا مجاز نیست. روی اندروید صفحه را در Google Chrome باز کنید و سرویس گفتار دستگاه را به‌روز کنید.",
+      network: "سرویس تشخیص گفتار به شبکه دسترسی ندارد؛ اتصال اینترنت را بررسی کنید.",
       "no-speech": "گفتاری شنیده نشد؛ دوباره تلاش کنید.",
-      "language-not-supported": "تشخیص گفتار فارسی در این مرورگر در دسترس نیست.",
-      "audio-capture": "مرورگر نتوانست صدای میکروفون را دریافت کند؛ تنظیمات دستگاه را بررسی کنید.",
+      "language-not-supported": "تشخیص گفتار فارسی در این مرورگر پشتیبانی نمی‌شود؛ از Google Chrome به‌روز استفاده کنید یا متن را دستی وارد کنید.",
+      "audio-capture": "میکروفون در دسترس نیست؛ دسترسی میکروفون مرورگر و تنظیمات دستگاه را بررسی کنید.",
     };
     voiceListening = false;
     voiceRecognition = null;
-    voiceStartPending = false;
-    stopVoiceMicrophone();
     analyzeVoiceTranscript();
     updateVoiceControls();
     setVoiceStatus(errors[event.error] || "تشخیص گفتار متوقف شد؛ می‌توانید دوباره تلاش کنید یا متن را بنویسید.", "warning");
@@ -870,49 +806,32 @@ async function startVoiceRecognition() {
     if (voiceRecognition !== recognition) return;
     voiceRecognition = null;
     voiceListening = false;
-    voiceStartPending = false;
-    stopVoiceMicrophone();
     analyzeVoiceTranscript(true);
     updateVoiceControls();
   };
   recognition.onstart = () => {
     if (voiceRecognition !== recognition) return;
-    voiceStartPending = false;
     voiceListening = true;
     setVoiceStatus("در حال شنیدن… غذاها را همراه مقدارشان بگویید.", "listening");
     updateVoiceControls();
   };
   try {
-    const audioTrack = microphoneStream.getAudioTracks()[0];
-    if (!audioTrack) throw new Error("No microphone audio track");
-    try {
-      recognition.start(audioTrack);
-    } catch (startError) {
-      if (!(startError instanceof TypeError) && startError?.name !== "NotSupportedError") throw startError;
-      stopVoiceMicrophone();
-      recognition.start();
-    }
-    voiceStartPending = false;
-    voiceListening = true;
+    // Keep start() directly inside the tap handler, as the working mobile flow does.
+    recognition.start();
     setVoiceStatus("در حال شنیدن… غذاها را همراه مقدارشان بگویید.", "listening");
     updateVoiceControls();
   } catch (_) {
     voiceRecognition = null;
     voiceListening = false;
-    voiceStartPending = false;
-    stopVoiceMicrophone();
-    setVoiceStatus("دسترسی میکروفون فعال است، اما شروع سرویس تشخیص گفتار ممکن نشد. پشتیبانی گفتار فارسی مرورگر را بررسی کنید یا متن را دستی وارد کنید.", "warning");
+    setVoiceStatus("شروع تشخیص گفتار ممکن نشد؛ از Chrome به‌روز استفاده کنید، مجوز میکروفون را بررسی کنید یا متن را دستی وارد کنید.", "warning");
     updateVoiceControls();
   }
 }
 
 function stopVoiceRecognition(abort = false) {
-  voiceStartAttempt += 1;
-  voiceStartPending = false;
   const recognition = voiceRecognition;
   if (!recognition) {
     voiceListening = false;
-    stopVoiceMicrophone();
     updateVoiceControls();
     return;
   }
@@ -920,7 +839,6 @@ function stopVoiceRecognition(abort = false) {
     voiceRecognition = null;
     voiceListening = false;
     try { recognition.abort(); } catch (_) {}
-    stopVoiceMicrophone();
     updateVoiceControls();
     return;
   }
@@ -930,7 +848,6 @@ function stopVoiceRecognition(abort = false) {
   } catch (_) {
     voiceRecognition = null;
     voiceListening = false;
-    stopVoiceMicrophone();
     updateVoiceControls();
   }
 }
