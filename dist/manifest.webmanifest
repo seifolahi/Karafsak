@@ -9,11 +9,11 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f7f8f7",
-  "theme_color": "#f7faf4",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
   "icons": [
     {
-      "src": "./icon.svg?v=2026-1201-32",
+      "src": "./icon.svg?v=2026-1201-34",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

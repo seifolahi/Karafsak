@@ -1,8 +1,10 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۴.۰";
+const APP_VERSION = "۱.۵.۰";
 const THEME_STORAGE_KEY = "karafsak-theme";
+const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
+const AVAILABLE_PALETTES = new Set(["lavender", "sunrise", "berry", "rose", "forest", "sage"]);
 const DEFAULT_GOAL = 2000;
 const DEFAULT_PROTEIN_GOAL = 100;
 const DEFAULT_CARBS_GOAL = 250;
@@ -110,11 +112,18 @@ let drawerCloseTimer = 0;
 let swipeGesture = null;
 let suppressEntryClickUntil = 0;
 let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+let activePalette = AVAILABLE_PALETTES.has(document.documentElement.dataset.palette) ? document.documentElement.dataset.palette : "sage";
+
+function updateThemeColor() {
+  const colorVariable = activeTheme === "dark" ? "--palette-dark-theme-color" : "--palette-light-theme-color";
+  const themeColor = getComputedStyle(document.documentElement).getPropertyValue(colorVariable).trim();
+  if (themeColor) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColor);
+}
 
 function applyTheme(theme, persistPreference = false) {
   activeTheme = theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = activeTheme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", activeTheme === "dark" ? "#11140f" : "#f7faf4");
+  updateThemeColor();
   const toggle = document.getElementById("themeToggleButton");
   toggle?.setAttribute("aria-pressed", String(activeTheme === "dark"));
   const label = document.getElementById("themeActionLabel");
@@ -123,6 +132,18 @@ function applyTheme(theme, persistPreference = false) {
   if (description) description.textContent = activeTheme === "dark" ? "برای روشن کردن ظاهر برنامه بزنید" : "برای تیره کردن ظاهر برنامه بزنید";
   if (persistPreference) {
     try { localStorage.setItem(THEME_STORAGE_KEY, activeTheme); } catch (_) {}
+  }
+}
+
+function applyPalette(palette, persistPreference = false) {
+  activePalette = AVAILABLE_PALETTES.has(palette) ? palette : "sage";
+  document.documentElement.dataset.palette = activePalette;
+  document.querySelectorAll('[data-action="select-palette"]').forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.palette === activePalette));
+  });
+  updateThemeColor();
+  if (persistPreference) {
+    try { localStorage.setItem(THEME_PALETTE_STORAGE_KEY, activePalette); } catch (_) {}
   }
 }
 
@@ -304,7 +325,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1201-32", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1201-34", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1060,6 +1081,7 @@ document.addEventListener("click", async event => {
   if (action === "open-drawer") setDrawerOpen(true);
   if (action === "close-drawer") setDrawerOpen(false);
   if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
+  if (action === "select-palette") applyPalette(target.dataset.palette, true);
   if (action === "open-goal-settings") {
     setDrawerOpen(false);
     openGoalSettings();
@@ -1387,9 +1409,10 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-32").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1201-34").catch(() => {}));
 }
 
+applyPalette(activePalette);
 applyTheme(activeTheme);
 document.getElementById("appVersion").textContent = APP_VERSION;
 renderDashboard();
