@@ -678,3 +678,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .summary-card { background: linear-gradient(135deg, var(--md-surface-container-high), var(--md-surface-container)); }
 :root[data-theme="dark"] .summary-card { background: linear-gradient(135deg, var(--md-surface-container-high), var(--md-surface-container)); }
+
+/* Snack rows share the snack card surface in both light and dark themes. */
+:root .snack-meal .food-entry { background: var(--md-surface-container); }
