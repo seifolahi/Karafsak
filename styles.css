@@ -138,11 +138,11 @@ h1, h2, p { margin: 0; }
 .meal-title { min-width: 0; }
 .meal-title h3 { margin: 0 0 5px; font-size: 14px; font-weight: 700; }
 .meal-title p { color: #a2a7a4; font-size: 10px; }
-.meal-nutrition { display: flex; align-items: center; gap: 11px; }
-.meal-calories, .meal-protein { min-width: 39px; text-align: center; white-space: nowrap; }
+.meal-nutrition { min-width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 8px; border: 0; border-radius: 11px; background: transparent; color: inherit; font: inherit; text-align: center; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.meal-nutrition:hover { background: var(--md-surface-container-high); }
+.meal-nutrition:focus-visible { outline: 2px solid var(--md-focus-ring); outline-offset: 2px; }
 .meal-nutrition strong { display: block; color: #4f5a53; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .meal-nutrition span { color: #a5aaa7; font-size: 9px; }
-.meal-protein strong { color: var(--green-dark); }
 .food-entries { border-top: 1px solid #f0f2f1; padding: 2px 15px 0; }
 .food-entry-shell { position: relative; overflow: hidden; border-bottom: 1px solid #f1f3f1; background: #fff0ee; }
 .food-entry-shell:last-child { border-bottom: 0; }
@@ -517,7 +517,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .meal-title h3, .exercise-summary h2 { color: var(--md-on-surface); }
 .meal-title p, .meal-nutrition span, .exercise-summary p { color: var(--md-on-surface-muted); }
 .meal-nutrition strong { color: var(--md-on-surface); }
-.meal-protein strong, .exercise-summary strong, .exercise-entry-calories { color: var(--md-primary); }
+.meal-nutrition[data-metric="protein"] strong { color: var(--md-protein); }
+.meal-nutrition[data-metric="carbs"] strong { color: var(--md-carbs); }
+.meal-nutrition[data-metric="fat"] strong { color: var(--md-fat); }
+.exercise-summary strong, .exercise-entry-calories { color: var(--md-primary); }
 .food-entries, .food-entry-shell, .exercise-entry-shell, .catalog-content, .category-row, .food-row { border-color: var(--md-outline-variant); }
 .food-entry-shell, .exercise-entry-shell { background: var(--md-error-container); }
 .food-entry, .exercise-entry, .category-row, .custom-tab-add { background: var(--md-surface-container-low); color: var(--md-on-surface); }

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱";
+const APP_VERSION = "۱.۶.۲";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -73,6 +73,13 @@ const meals = [
   { id: "dinner", title: "شام", suggestion: "۴۲۸ تا ۴۷۳", icon: "🍽️" },
   { id: "snack3", title: "میان‌وعده سوم", suggestion: "۱۰۷ تا ۱۱۹", icon: "🍵" },
 ];
+const MEAL_MACROS = {
+  calories: { label: "کالری", unit: "کالری" },
+  protein: { label: "پروتئین", unit: "گرم پروتئین" },
+  carbs: { label: "کربوهیدرات", unit: "گرم کربوهیدرات" },
+  fat: { label: "چربی", unit: "گرم چربی" },
+};
+const MEAL_MACRO_ORDER = Object.keys(MEAL_MACROS);
 
 function freshState() {
   return { goal: DEFAULT_GOAL, proteinGoal: DEFAULT_PROTEIN_GOAL, carbsGoal: DEFAULT_CARBS_GOAL, fatGoal: DEFAULT_FAT_GOAL, entries: {}, exerciseLogs: {}, favorites: [], customFoods: [], usage: {} };
@@ -117,6 +124,7 @@ let activeCategory = null;
 let activeTab = "all";
 let pickerReturnState = null;
 let activeProgressMetric = "calories";
+const activeMealMetrics = Object.fromEntries(meals.map(meal => [meal.id, "calories"]));
 let selectedFood = null;
 let deferredInstallPrompt = null;
 const dialog = document.getElementById("foodDialog");
@@ -313,8 +321,9 @@ function renderDashboard() {
   const mealEntries = entriesForSelectedDate();
   document.getElementById("mealList").innerHTML = meals.map(meal => {
     const items = mealEntries.filter(entry => entry.mealId === meal.id);
-    const mealCalories = items.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
-    const mealProtein = items.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
+    const mealMetric = MEAL_MACROS[activeMealMetrics[meal.id]] ? activeMealMetrics[meal.id] : "calories";
+    const mealMacro = MEAL_MACROS[mealMetric];
+    const mealMacroTotal = items.reduce((sum, item) => sum + (Number(item[mealMetric]) || 0), 0);
     const rows = items.map(item => `
       <div class="food-entry-shell">
         <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
@@ -328,10 +337,9 @@ function renderDashboard() {
         <div class="meal-head">
           <div class="meal-icon" aria-hidden="true">${meal.icon}</div>
           <div class="meal-title"><h3>${meal.title}</h3><p>پیشنهاد: ${meal.suggestion} کالری</p></div>
-          <div class="meal-nutrition">
-            <div class="meal-calories"><strong>${formatNumber(mealCalories)}</strong><span>کالری</span></div>
-            <div class="meal-protein"><strong>${formatNumber(mealProtein)}</strong><span>گرم پروتئین</span></div>
-          </div>
+          <button class="meal-nutrition" type="button" data-action="cycle-meal-macro" data-meal="${meal.id}" data-metric="${mealMetric}" aria-label="${meal.title}، ${mealMacro.unit}: ${formatNumber(mealMacroTotal)}؛ برای تغییر به ${MEAL_MACRO_ORDER.map(metric => MEAL_MACROS[metric].label).join("، ")} لمس کنید">
+            <strong>${formatNumber(mealMacroTotal)}</strong><span>${mealMacro.unit}</span>
+          </button>
         </div>
         ${items.length ? `<div class="food-entries">${rows}</div>` : ""}
         <button class="meal-add" type="button" data-action="add-food" data-meal="${meal.id}">
@@ -345,7 +353,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-01", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1202-02", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -1179,6 +1187,13 @@ document.addEventListener("click", async event => {
     activeProgressMetric = activeProgressMetric === metric ? "calories" : metric;
     renderDashboard();
   }
+  if (action === "cycle-meal-macro") {
+    const mealId = String(target.dataset.meal || "");
+    if (!meals.some(meal => meal.id === mealId)) return;
+    const currentIndex = MEAL_MACRO_ORDER.indexOf(activeMealMetrics[mealId] || "calories");
+    activeMealMetrics[mealId] = MEAL_MACRO_ORDER[(currentIndex + 1) % MEAL_MACRO_ORDER.length];
+    renderDashboard();
+  }
   if (action === "open-custom") openCustomFoodForm();
   if (action === "back-to-picker") returnToPicker("all");
   if (action === "back-to-custom") returnToPicker("custom");
@@ -1466,7 +1481,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-01").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-02").catch(() => {}));
 }
 
 applyPalette(activePalette);
