@@ -232,6 +232,8 @@ h1, h2, p { margin: 0; }
 .custom-form { display: grid; gap: 12px; padding-top: 17px; }
 .custom-field { display: grid; gap: 6px; color: #778078; font-size: 10px; }
 .custom-field input { height: 43px; font-size: 12px; }
+.custom-serving-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.custom-serving-hint { margin: -5px 2px 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
 .custom-field .smart-select { width: 100%; height: 43px; padding: 0 12px; border: 1px solid #e7ece8; border-radius: 13px; background: #fff; color: #414a43; font-size: 12px; }
 .smart-goal-form { gap: 11px; }
 .smart-fields-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

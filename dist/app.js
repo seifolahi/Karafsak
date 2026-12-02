@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۳";
+const APP_VERSION = "۱.۶.۴";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -353,7 +353,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-03", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1202-04", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -820,6 +820,7 @@ function openCustomFoodForm(existingFood = null) {
   dialog.classList.remove("picker-dialog");
   const editing = Boolean(existingFood);
   const returnAction = editing ? "back-to-custom" : "back-to-picker";
+  const hasAlternateUnit = editing && existingFood.unit && existingFood.unit !== "گرم" && Number(existingFood.gramsPerUnit) > 0;
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
@@ -834,6 +835,11 @@ function openCustomFoodForm(existingFood = null) {
           <label class="custom-field">کربوهیدرات<input name="carbs" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" value="${editing ? escapeHtml(existingFood.carbs || 0) : ""}" /></label>
           <label class="custom-field">چربی<input name="fat" type="text" data-numeric-input inputmode="decimal" placeholder="گرم" value="${editing ? escapeHtml(existingFood.fat || 0) : ""}" /></label>
         </div>
+        <div class="custom-serving-grid">
+          <label class="custom-field">واحد دوم (اختیاری)<input name="unit" type="text" maxlength="40" placeholder="مثلا: قاشق" value="${hasAlternateUnit ? escapeHtml(existingFood.unit) : ""}" /></label>
+          <label class="custom-field">وزن هر واحد (گرم)<input name="gramsPerUnit" type="text" data-numeric-input inputmode="decimal" placeholder="مثلا: ۱۵" value="${hasAlternateUnit ? escapeHtml(existingFood.gramsPerUnit) : ""}" /></label>
+        </div>
+        <p class="custom-serving-hint">گرم همیشه در دسترس می‌ماند؛ با تکمیل هر دو مورد، واحد دوم هم در ثبت غذا قابل انتخاب است.</p>
         <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="${returnAction}">بازگشت</button><button class="primary-button" type="submit">${editing ? "ذخیره تغییرات" : "ادامه"}</button></div>
       </form>
     </div>`;
@@ -978,18 +984,23 @@ function restoreBackup(payload) {
     };
   }).filter(Boolean) : null;
   const favorites = [...new Set(payload.favorites.filter(id => typeof id === "string" && id.trim()).map(id => id.trim()))];
-  const customFoods = payload.customFoods.filter(food => food && typeof food === "object" && String(food.id || "").trim() && String(food.name || "").trim()).map(food => ({
-    id: String(food.id),
-    name: cleanFoodName(food.name).trim().slice(0, 60),
-    categoryId: "custom",
-    calories: Math.max(0, asNumber(food.calories)),
-    protein: Math.max(0, asNumber(food.protein)),
-    carbs: Math.max(0, asNumber(food.carbs)),
-    fat: Math.max(0, asNumber(food.fat)),
-    unit: "گرم",
-    gramsPerUnit: 1,
-    custom: true,
-  }));
+  const customFoods = payload.customFoods.filter(food => food && typeof food === "object" && String(food.id || "").trim() && String(food.name || "").trim()).map(food => {
+    const unit = String(food.unit || "گرم").trim();
+    const gramsPerUnit = asNumber(food.gramsPerUnit);
+    const hasAlternateUnit = Boolean(unit && unit !== "گرم" && gramsPerUnit > 0 && gramsPerUnit <= 5000);
+    return {
+      id: String(food.id),
+      name: cleanFoodName(food.name).trim().slice(0, 60),
+      categoryId: "custom",
+      calories: Math.max(0, asNumber(food.calories)),
+      protein: Math.max(0, asNumber(food.protein)),
+      carbs: Math.max(0, asNumber(food.carbs)),
+      fat: Math.max(0, asNumber(food.fat)),
+      unit: hasAlternateUnit ? unit.slice(0, 40) : "گرم",
+      gramsPerUnit: hasAlternateUnit ? gramsPerUnit : 1,
+      custom: true,
+    };
+  });
   const exerciseNotice = exercises ? "فعالیت‌های ورزشی امروز هم از فایل بازیابی می‌شوند." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
   const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} غذاهای روزهای دیگر حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
@@ -1405,6 +1416,23 @@ document.addEventListener("submit", event => {
   if (event.target.id !== "customFoodForm") return;
   event.preventDefault();
   const form = new FormData(event.target);
+  const alternateUnit = String(form.get("unit") || "").trim();
+  const alternateUnitGrams = asNumber(form.get("gramsPerUnit"));
+  if (alternateUnit && alternateUnit === "گرم") {
+    showToast("واحد دوم باید با گرم متفاوت باشد.");
+    event.target.elements.namedItem("unit")?.focus();
+    return;
+  }
+  if (alternateUnit && (alternateUnitGrams <= 0 || alternateUnitGrams > 5000)) {
+    showToast("وزن هر واحد باید بین ۱ تا ۵۰۰۰ گرم باشد.");
+    event.target.elements.namedItem("gramsPerUnit")?.focus();
+    return;
+  }
+  if (!alternateUnit && alternateUnitGrams > 0) {
+    showToast("برای وزن واحد، نام واحد را هم وارد کنید.");
+    event.target.elements.namedItem("unit")?.focus();
+    return;
+  }
   const foodData = {
     name: String(form.get("name") || "").trim(),
     categoryId: "custom",
@@ -1412,8 +1440,8 @@ document.addEventListener("submit", event => {
     protein: Math.max(0, asNumber(form.get("protein"))),
     carbs: Math.max(0, asNumber(form.get("carbs"))),
     fat: Math.max(0, asNumber(form.get("fat"))),
-    unit: "گرم",
-    gramsPerUnit: 1,
+    unit: alternateUnit || "گرم",
+    gramsPerUnit: alternateUnit ? alternateUnitGrams : 1,
     custom: true,
   };
   if (!foodData.name) return;
@@ -1481,7 +1509,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-03").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-04").catch(() => {}));
 }
 
 applyPalette(activePalette);
