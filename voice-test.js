@@ -31,6 +31,12 @@ function setStatus(message, state = "") {
   status.dataset.state = state;
 }
 
+function describeAudioError(error) {
+  const message = error?.message || "";
+  if (/failed to start (?:the )?audio device/i.test(message)) return "iOS نتوانست دستگاه صدا را راه‌اندازی کند. ضبط‌های دیگر را ببندید و کرفسک را کامل ببندید و دوباره باز کنید.";
+  return message || "دسترسی به میکروفون ممکن نشد.";
+}
+
 function renderTranscript() {
   finalTranscript.textContent = finalText;
   transcriptPlaceholder.hidden = Boolean(finalText || partialTranscript.textContent);
@@ -150,14 +156,13 @@ async function startListening() {
   startButton.disabled = true;
   setStatus("در حال آماده‌کردن میکروفون…");
   try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    audioContext = new AudioContextClass();
-    const resumePromise = audioContext.resume();
     mediaStream = await navigator.mediaDevices.getUserMedia({
       video: false,
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
-    await resumePromise;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioContext = new AudioContextClass();
+    if (audioContext.state !== "running") await audioContext.resume();
     recognizer = new client.KaldiRecognizer(audioContext.sampleRate);
     recognizer.on("partialresult", message => setPartial(message.result?.partial || ""));
     recognizer.on("result", message => {
@@ -190,7 +195,7 @@ async function startListening() {
     recognizer?.remove();
     recognizer = null;
     startButton.disabled = !client?.ready;
-    setStatus(error?.message || "دسترسی به میکروفون ممکن نشد.", "error");
+    setStatus(describeAudioError(error), "error");
   }
 }
 

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۶";
+const APP_VERSION = "۱.۶.۷";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -355,7 +355,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-06", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1202-07", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -555,6 +555,12 @@ function microphoneSupportMessage() {
   return "";
 }
 
+function voiceFoodErrorMessage(error) {
+  const message = error?.message || "";
+  if (/failed to start (?:the )?audio device/i.test(message)) return "iOS نتوانست دستگاه صدا را راه‌اندازی کند. ضبط‌های دیگر را ببندید و کرفسک را کامل ببندید و دوباره باز کنید.";
+  return message || "دسترسی به میکروفون ممکن نشد.";
+}
+
 async function handleVoiceFoodAction() {
   if (!dialog.open || !dialog.querySelector("#voiceFoodButton")) return;
   if (voiceFoodState.isLoading) return;
@@ -574,7 +580,7 @@ async function handleVoiceFoodAction() {
       setVoiceFoodStatus(voiceFoodState.items.length ? "موارد را بررسی و سپس ثبت کنید." : transcript ? "متن دریافت شد، اما غذایی از فهرست پیدا نشد." : "متنی تشخیص داده نشد؛ دوباره ضبط کنید.", voiceFoodState.items.length ? "success" : "");
       renderVoiceFoodReview();
     } catch (error) {
-      if (generation === voiceFoodGeneration) setVoiceFoodStatus(error?.message || "پایان ضبط ناموفق بود.", "error");
+      if (generation === voiceFoodGeneration) setVoiceFoodStatus(voiceFoodErrorMessage(error) || "پایان ضبط ناموفق بود.", "error");
     } finally {
       if (generation === voiceFoodGeneration) {
         voiceFoodState.isLoading = false;
@@ -602,8 +608,8 @@ async function handleVoiceFoodAction() {
     renderVoiceFoodControls();
     try {
       const [speechModule, parserModule] = await Promise.all([
-        import("./local-speech-recognizer.js"),
-        import("./food-voice-parser.js"),
+        import("./local-speech-recognizer.js?v=2026-1202-07"),
+        import("./food-voice-parser.js?v=2026-1202-07"),
       ]);
       if (generation !== voiceFoodGeneration || !dialog.open) return;
       voiceFoodState.parser = parserModule;
@@ -660,7 +666,7 @@ async function handleVoiceFoodAction() {
     await voiceFoodState.recognizer.start();
     if (generation === voiceFoodGeneration) voiceFoodState.isListening = true;
   } catch (error) {
-    if (generation === voiceFoodGeneration) setVoiceFoodStatus(error?.message || "دسترسی به میکروفون ممکن نشد.", "error");
+    if (generation === voiceFoodGeneration) setVoiceFoodStatus(voiceFoodErrorMessage(error), "error");
   } finally {
     if (generation === voiceFoodGeneration) {
       voiceFoodState.isLoading = false;
@@ -1770,7 +1776,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-06").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-07").catch(() => {}));
 }
 
 applyPalette(activePalette);
