@@ -94,7 +94,7 @@ h1, h2, p { margin: 0; }
 .macro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 17px; padding-top: 15px; border-top: 1px solid #e8efea; }
 .macro-item { min-width: 0; display: grid; grid-template-columns: 8px 1fr; align-items: center; gap: 2px 6px; color: #858d87; font-size: 10px; }
 .macro-button { width: 100%; padding: 0; border: 0; background: transparent; text-align: right; cursor: pointer; }
-.macro-button:hover { border-radius: 8px; background: #f7faf8; }
+.macro-progress-button[aria-pressed="true"] { border-radius: 8px; background: var(--md-primary-container); }
 .protein-metric[aria-pressed="true"] strong { color: #7869c1; }
 .carbs-metric[aria-pressed="true"] strong { color: #b6832e; }
 .fat-metric[aria-pressed="true"] strong { color: #6985ba; }
@@ -474,7 +474,7 @@ html, body, .app-shell { background: var(--md-background); color: var(--md-on-su
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--md-focus-ring); outline-offset: 2px; }
 .topbar h1, .date-labels strong { color: var(--md-on-surface); }
 .menu-button, .icon-button { color: var(--md-primary); }
-.menu-button:hover, .icon-button:hover, .macro-button:hover { background: var(--md-primary-container); }
+.menu-button:hover, .icon-button:hover { background: var(--md-primary-container); }
 .today-button { color: var(--md-primary); }
 .app-drawer, .food-dialog { border-color: var(--md-outline-variant); background: var(--md-surface-container-low); color: var(--md-on-surface); box-shadow: var(--shadow); }
 .drawer-eyebrow { color: var(--md-primary); }
@@ -602,7 +602,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 :root[data-theme="dark"] .danger-action, :root[data-theme="dark"] .custom-food-action.delete { background: var(--md-error-container); color: var(--md-on-error-container); }
 :root[data-theme="dark"] .danger-action > svg,
 :root[data-theme="dark"] .danger-action .drawer-action-copy strong { color: var(--md-on-error-container); stroke: var(--md-on-error-container); }
-:root[data-theme="dark"] .macro-button:hover { background: var(--md-primary-container); }
 :root[data-theme="dark"] .food-tab.active { background: var(--md-surface-container-high); color: var(--md-primary); }
 :root[data-theme="dark"] .theme-switch > span { background: var(--md-surface-container-low); }
 @media (min-width: 650px) {
