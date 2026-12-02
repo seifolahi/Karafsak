@@ -93,13 +93,14 @@ export class LocalSpeechRecognizer {
     if (supportMessage) throw new Error(supportMessage);
 
     try {
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: false,
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       this.audioContext = new AudioContextClass();
-      if (this.audioContext.state !== "running") await this.audioContext.resume();
+      const resumePromise = this.audioContext.resume();
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+      await resumePromise;
       if (this.disposed) throw new Error("ضبط صدا متوقف شد.");
 
       this.recognizer = new this.client.KaldiRecognizer(this.audioContext.sampleRate);

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۷";
+const APP_VERSION = "۱.۶.۸";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -355,7 +355,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-07", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1202-08", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -608,8 +608,8 @@ async function handleVoiceFoodAction() {
     renderVoiceFoodControls();
     try {
       const [speechModule, parserModule] = await Promise.all([
-        import("./local-speech-recognizer.js?v=2026-1202-07"),
-        import("./food-voice-parser.js?v=2026-1202-07"),
+        import("./local-speech-recognizer.js?v=2026-1202-08"),
+        import("./food-voice-parser.js?v=2026-1202-08"),
       ]);
       if (generation !== voiceFoodGeneration || !dialog.open) return;
       voiceFoodState.parser = parserModule;
@@ -1776,7 +1776,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-07").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-08").catch(() => {}));
 }
 
 applyPalette(activePalette);

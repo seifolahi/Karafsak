@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "karafs-food-log-shell-v57";
-const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1202-07", "./app.js?v=2026-1202-07", "./manifest.webmanifest?v=2026-1202-07", "./icon.svg?v=2026-1202-07", "./food-catalog.json?v=2026-1202-07"];
+const CACHE_NAME = "karafs-food-log-shell-v58";
+const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1202-08", "./app.js?v=2026-1202-08", "./manifest.webmanifest?v=2026-1202-08", "./icon.svg?v=2026-1202-08", "./food-catalog.json?v=2026-1202-08"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
@@ -19,6 +19,11 @@ self.addEventListener("fetch", event => {
     event.respondWith(streamVoskModelArchive(request.url));
     return;
   }
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request, { cache: "no-cache" }).catch(async () =>
+      (await caches.match(request)) ?? (await caches.match("./index.html")) ?? Response.error()));
+    return;
+  }
   event.respondWith(caches.match(request).then(cached => {
     if (cached) return cached;
     return fetch(request).then(response => {
@@ -27,7 +32,7 @@ self.addEventListener("fetch", event => {
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
-    }).catch(() => request.mode === "navigate" ? caches.match("./index.html") : Response.error());
+    }).catch(() => Response.error());
   }));
 });
 
