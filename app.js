@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۵";
+const APP_VERSION = "۱.۶.۶";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -126,6 +126,8 @@ let pickerReturnState = null;
 let activeProgressMetric = "calories";
 const activeMealMetrics = Object.fromEntries(meals.map(meal => [meal.id, "calories"]));
 let selectedFood = null;
+let voiceFoodState = { recognizer: null, parser: null, isLoading: false, isListening: false, transcript: "", partial: "", items: [] };
+let voiceFoodGeneration = 0;
 let deferredInstallPrompt = null;
 const dialog = document.getElementById("foodDialog");
 const drawer = document.getElementById("appDrawer");
@@ -353,7 +355,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-05", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1202-06", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -478,7 +480,250 @@ function returnToPicker(fallbackTab = "all") {
   openPicker(activeMeal, restore?.tab || fallbackTab, restore);
 }
 
+function setVoiceFoodStatus(message, state = "") {
+  voiceFoodState.status = message;
+  voiceFoodState.statusState = state;
+  const status = dialog.querySelector("#voiceFoodStatus");
+  if (status) {
+    status.textContent = message;
+    status.dataset.state = state;
+  }
+}
+
+function renderVoiceFoodControls() {
+  const button = dialog.querySelector("#voiceFoodButton");
+  if (!button) return;
+  button.disabled = voiceFoodState.isLoading;
+  button.textContent = voiceFoodState.isLoading ? "در حال آماده‌سازی…"
+    : voiceFoodState.isListening ? "پایان ضبط"
+      : voiceFoodState.recognizer ? "شروع ضبط" : "افزودن با گفتار";
+  button.dataset.recording = String(voiceFoodState.isListening);
+  const status = dialog.querySelector("#voiceFoodStatus");
+  if (status && voiceFoodState.status) {
+    status.textContent = voiceFoodState.status;
+    status.dataset.state = voiceFoodState.statusState || "";
+  }
+  renderVoiceFoodTranscript();
+}
+
+function renderVoiceFoodTranscript() {
+  const transcript = dialog.querySelector("#voiceFoodTranscript");
+  if (!transcript) return;
+  const finalText = voiceFoodState.transcript.trim();
+  const partialText = voiceFoodState.partial.trim();
+  transcript.innerHTML = finalText || partialText
+    ? `<div class="voice-food-transcript"><span>متن گفتار</span><p>${escapeHtml([finalText, partialText].filter(Boolean).join(" "))}</p></div>`
+    : "";
+}
+
+function renderVoiceFoodReview() {
+  const results = dialog.querySelector("#voiceFoodResults");
+  if (!results) return;
+  if (!voiceFoodState.items.length) {
+    results.innerHTML = voiceFoodState.transcript
+      ? `<p class="voice-food-empty">از فهرست کرفسک غذایی پیدا نشد. متن را بررسی کنید یا از جست‌وجوی معمولی استفاده کنید.</p>`
+      : "";
+    return;
+  }
+
+  results.innerHTML = `<div class="voice-food-review-heading"><strong>${formatNumber(voiceFoodState.items.length)} مورد شناسایی‌شده</strong><span>غذا و مقدار را بررسی کنید</span></div>
+    ${voiceFoodState.items.map((item, index) => {
+      const food = item.food;
+      const hasUnit = Boolean(food.unit && food.unit !== "گرم" && Number(food.gramsPerUnit) > 0);
+      const options = item.candidates.map(candidate => `<option value="${escapeHtml(candidate.id)}" ${String(candidate.id) === String(food.id) ? "selected" : ""}>${escapeHtml(candidate.name)}</option>`).join("");
+      return `<article class="voice-food-item">
+        <div class="voice-food-item-header"><strong>${escapeHtml(item.phrase)}</strong><button class="voice-food-remove" type="button" data-action="remove-voice-food" data-index="${index}" aria-label="حذف ${escapeHtml(food.name)}">حذف</button></div>
+        <label class="voice-food-field">غذا<select data-voice-food-select data-index="${index}">${options}</select></label>
+        <div class="voice-food-amount-row"><label class="voice-food-field">مقدار<input type="text" inputmode="decimal" data-numeric-input data-voice-food-amount data-index="${index}" value="${item.amount > 0 ? escapeHtml(item.amount) : ""}" placeholder="مثلاً ۱۵۰" /></label>
+          <label class="voice-food-field">واحد<select data-voice-food-unit data-index="${index}"><option value="g" ${item.unitMode === "g" ? "selected" : ""}>گرم</option>${hasUnit ? `<option value="unit" ${item.unitMode === "unit" ? "selected" : ""}>${escapeHtml(food.unit)}</option>` : ""}</select></label></div>
+        ${item.warning ? `<p class="voice-food-warning">${escapeHtml(item.warning)}</p>` : ""}
+      </article>`;
+    }).join("")}
+    <button class="primary-button voice-food-add-all" type="button" data-action="add-voice-food-items" ${voiceFoodState.items.some(item => !(Number(item.amount) > 0)) ? "disabled" : ""}>ثبت موارد در ${escapeHtml(meals.find(item => item.id === activeMeal)?.title || "وعده")}</button>`;
+}
+
+function disposeVoiceFoodSession() {
+  voiceFoodGeneration += 1;
+  voiceFoodState.recognizer?.dispose();
+  voiceFoodState = { recognizer: null, parser: null, isLoading: false, isListening: false, transcript: "", partial: "", items: [], status: "", statusState: "" };
+}
+
+function microphoneSupportMessage() {
+  if (!window.isSecureContext) return "برای استفاده از میکروفون، کرفسک باید با HTTPS باز شود.";
+  if (!navigator.mediaDevices?.getUserMedia) return "این مرورگر دسترسی لازم به میکروفون را فراهم نمی‌کند.";
+  if (!(window.AudioContext || window.webkitAudioContext)) return "پردازش صدا در این مرورگر پشتیبانی نمی‌شود.";
+  return "";
+}
+
+async function handleVoiceFoodAction() {
+  if (!dialog.open || !dialog.querySelector("#voiceFoodButton")) return;
+  if (voiceFoodState.isLoading) return;
+
+  if (voiceFoodState.isListening) {
+    const generation = voiceFoodGeneration;
+    voiceFoodState.isLoading = true;
+    setVoiceFoodStatus("در حال پایان‌دادن به ضبط و آماده‌کردن متن…");
+    renderVoiceFoodControls();
+    try {
+      const transcript = await voiceFoodState.recognizer.stop();
+      if (generation !== voiceFoodGeneration) return;
+      voiceFoodState.isListening = false;
+      voiceFoodState.transcript = transcript;
+      voiceFoodState.partial = "";
+      voiceFoodState.items = voiceFoodState.parser.parseFoodTranscript(transcript, allFoods(), { favorites: state.favorites, usage: state.usage });
+      setVoiceFoodStatus(voiceFoodState.items.length ? "موارد را بررسی و سپس ثبت کنید." : transcript ? "متن دریافت شد، اما غذایی از فهرست پیدا نشد." : "متنی تشخیص داده نشد؛ دوباره ضبط کنید.", voiceFoodState.items.length ? "success" : "");
+      renderVoiceFoodReview();
+    } catch (error) {
+      if (generation === voiceFoodGeneration) setVoiceFoodStatus(error?.message || "پایان ضبط ناموفق بود.", "error");
+    } finally {
+      if (generation === voiceFoodGeneration) {
+        voiceFoodState.isLoading = false;
+        renderVoiceFoodControls();
+      }
+    }
+    return;
+  }
+
+  if (!voiceFoodState.recognizer) {
+    const supportMessage = microphoneSupportMessage();
+    if (supportMessage) {
+      setVoiceFoodStatus(supportMessage, "error");
+      return;
+    }
+    const assetsBase = document.body.dataset.assetsBase;
+    const modelUrl = document.body.dataset.modelUrl;
+    if (!assetsBase || !modelUrl) {
+      setVoiceFoodStatus("نشانی فایل‌های مدل گفتار تنظیم نشده است.", "error");
+      return;
+    }
+    const generation = voiceFoodGeneration;
+    voiceFoodState.isLoading = true;
+    setVoiceFoodStatus("مدل فارسی فقط در همین مرحله دریافت می‌شود؛ بار اول حدود ۵۳ مگابایت است.");
+    renderVoiceFoodControls();
+    try {
+      const [speechModule, parserModule] = await Promise.all([
+        import("./local-speech-recognizer.js"),
+        import("./food-voice-parser.js"),
+      ]);
+      if (generation !== voiceFoodGeneration || !dialog.open) return;
+      voiceFoodState.parser = parserModule;
+      voiceFoodState.recognizer = new speechModule.LocalSpeechRecognizer({
+        assetsBase,
+        modelUrl,
+        onPartial: text => {
+          if (generation !== voiceFoodGeneration) return;
+          voiceFoodState.partial = text;
+          renderVoiceFoodTranscript();
+        },
+        onResult: text => {
+          if (generation !== voiceFoodGeneration) return;
+          voiceFoodState.transcript = text;
+          renderVoiceFoodTranscript();
+        },
+        onStatus: message => {
+          if (generation !== voiceFoodGeneration) return;
+          setVoiceFoodStatus(message);
+        },
+        onError: message => {
+          if (generation !== voiceFoodGeneration) return;
+          setVoiceFoodStatus(message, "error");
+        },
+      });
+      await voiceFoodState.recognizer.loadModel();
+      if (generation !== voiceFoodGeneration || !dialog.open) return;
+      setVoiceFoodStatus("مدل فارسی آماده است. برای اجازهٔ میکروفون، شروع ضبط را بزنید.", "success");
+    } catch (error) {
+      if (generation === voiceFoodGeneration) setVoiceFoodStatus(error?.message || "بارگذاری مدل ناموفق بود؛ دوباره تلاش کنید.", "error");
+      if (generation === voiceFoodGeneration) {
+        voiceFoodState.recognizer?.dispose();
+        voiceFoodState.recognizer = null;
+      }
+    } finally {
+      if (generation === voiceFoodGeneration) {
+        voiceFoodState.isLoading = false;
+        renderVoiceFoodControls();
+      }
+    }
+    return;
+  }
+
+  const generation = voiceFoodGeneration;
+  voiceFoodState.isLoading = true;
+  voiceFoodState.transcript = "";
+  voiceFoodState.partial = "";
+  voiceFoodState.items = [];
+  voiceFoodState.recognizer.resetTranscript();
+  renderVoiceFoodReview();
+  setVoiceFoodStatus("در حال آماده‌کردن میکروفون…");
+  renderVoiceFoodControls();
+  try {
+    await voiceFoodState.recognizer.start();
+    if (generation === voiceFoodGeneration) voiceFoodState.isListening = true;
+  } catch (error) {
+    if (generation === voiceFoodGeneration) setVoiceFoodStatus(error?.message || "دسترسی به میکروفون ممکن نشد.", "error");
+  } finally {
+    if (generation === voiceFoodGeneration) {
+      voiceFoodState.isLoading = false;
+      renderVoiceFoodControls();
+    }
+  }
+}
+
+function addVoiceFoodItems() {
+  if (!voiceFoodState.items.length || voiceFoodState.items.some(item => !(Number(item.amount) > 0))) {
+    showToast("غذا و مقدار همه موارد را بررسی کنید.");
+    return;
+  }
+  if (!state.entries[selectedDate]) state.entries[selectedDate] = [];
+  for (const item of voiceFoodState.items) {
+    const food = item.food;
+    const amount = Math.max(0, asNumber(item.amount));
+    const unitMode = item.unitMode === "unit" && food.unit && Number(food.gramsPerUnit) > 0 ? "unit" : "g";
+    const grams = unitMode === "unit" ? amount * Number(food.gramsPerUnit) : amount;
+    const factor = grams / 100;
+    state.entries[selectedDate].push({
+      id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      foodId: String(food.id),
+      name: food.name,
+      mealId: activeMeal,
+      amount,
+      unit: unitMode === "unit" ? food.unit : "گرم",
+      calories: Math.round(foodCalories(food) * factor),
+      protein: Math.round((Number(food.protein) || 0) * factor * 10) / 10,
+      carbs: Math.round((Number(food.carbs) || 0) * factor * 10) / 10,
+      fat: Math.round((Number(food.fat) || 0) * factor * 10) / 10,
+      createdAt: new Date().toISOString(),
+    });
+    state.usage[food.id] = (Number(state.usage[food.id]) || 0) + 1;
+  }
+  persist();
+  const count = voiceFoodState.items.length;
+  disposeVoiceFoodSession();
+  dialog.close();
+  renderDashboard();
+  showToast(`${formatNumber(count)} غذا ثبت شد.`);
+}
+
+function updateVoiceFoodItemFromControl(target) {
+  const index = Number(target.dataset.index);
+  const item = voiceFoodState.items[index];
+  if (!item) return;
+  if (target.matches("[data-voice-food-select]")) {
+    const food = item.candidates.find(candidate => String(candidate.id) === String(target.value));
+    if (!food) return;
+    item.food = food;
+    if (!food.unit || food.unit === "گرم" || !(Number(food.gramsPerUnit) > 0)) item.unitMode = "g";
+    renderVoiceFoodReview();
+    return;
+  }
+  if (target.matches("[data-voice-food-amount]")) item.amount = asNumber(target.value);
+  if (target.matches("[data-voice-food-unit]")) item.unitMode = target.value;
+  const addButton = dialog.querySelector('[data-action="add-voice-food-items"]');
+  if (addButton) addButton.disabled = voiceFoodState.items.some(candidate => !(Number(candidate.amount) > 0));
+}
+
 function openPicker(mealId, initialTab = "all", restore = null) {
+  disposeVoiceFoodSession();
   dialog.classList.add("picker-dialog");
   activeMeal = mealId;
   activeCategory = restore?.category || null;
@@ -495,6 +740,10 @@ function openPicker(mealId, initialTab = "all", restore = null) {
         </div>
       </div>
       <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="foodSearch" class="search-input" type="search" placeholder="غذای مورد نظر خود را جست‌وجو کنید" autocomplete="off" value="${escapeHtml(restore?.query || "")}" /></label>
+      <section class="voice-food-panel" aria-label="افزودن غذا با گفتار">
+        <div class="voice-food-controls"><button id="voiceFoodButton" class="voice-food-button" type="button" data-action="voice-food-action">افزودن با گفتار</button><p id="voiceFoodStatus" class="voice-food-status" role="status" aria-live="polite">مدل فارسی فقط بعد از لمس دکمه، بار اول حدود ۵۳ مگابایت دریافت می‌شود.</p></div>
+        <div id="voiceFoodTranscript"></div><div id="voiceFoodResults"></div>
+      </section>
       <div class="food-tabs" role="tablist" aria-label="فهرست غذا">
         <button class="food-tab ${activeTab === "all" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "all"}" data-action="switch-tab" data-tab="all">همه</button>
         <button class="food-tab ${activeTab === "favorites" ? "active" : ""}" type="button" role="tab" aria-selected="${activeTab === "favorites"}" data-action="switch-tab" data-tab="favorites">پرتکرار</button>
@@ -511,6 +760,7 @@ function openPicker(mealId, initialTab = "all", restore = null) {
 }
 
 function openQuickCalorie() {
+  disposeVoiceFoodSession();
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   const meal = meals.find(item => item.id === activeMeal) || meals[0];
@@ -685,6 +935,7 @@ function openSmartGoalSettings() {
 }
 
 function openPortion(food) {
+  disposeVoiceFoodSession();
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   selectedFood = food;
@@ -816,6 +1067,7 @@ function updateEditEntryNutrition() {
 }
 
 function openCustomFoodForm(existingFood = null) {
+  disposeVoiceFoodSession();
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   const editing = Boolean(existingFood);
@@ -1165,6 +1417,12 @@ document.addEventListener("click", async event => {
   if (action === "delete-all-data") clearAllData();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
+  if (action === "voice-food-action") await handleVoiceFoodAction();
+  if (action === "remove-voice-food") {
+    voiceFoodState.items.splice(Number(target.dataset.index), 1);
+    renderVoiceFoodReview();
+  }
+  if (action === "add-voice-food-items") addVoiceFoodItems();
   if (action === "add-exercise") openExerciseForm();
   if (action === "edit-custom-food") {
     const food = state.customFoods.find(item => String(item.id) === String(target.dataset.id));
@@ -1286,6 +1544,7 @@ document.addEventListener("input", event => {
     renderCatalogContent();
   }
   if (event.target.id === "portionAmount") updatePortionPreview();
+  if (event.target.matches?.("[data-voice-food-amount]")) updateVoiceFoodItemFromControl(event.target);
 });
 
 document.addEventListener("change", event => {
@@ -1293,6 +1552,7 @@ document.addEventListener("change", event => {
     updatePortionSteps();
     updatePortionPreview();
   }
+  if (event.target.matches?.("[data-voice-food-select], [data-voice-food-unit]")) updateVoiceFoodItemFromControl(event.target);
 });
 
 document.addEventListener("submit", event => {
@@ -1489,6 +1749,7 @@ dialog.addEventListener("click", event => {
 });
 
 dialog.addEventListener("close", () => {
+  disposeVoiceFoodSession();
   pickerReturnState = null;
   selectedFood = null;
   dialog.classList.remove("picker-dialog");
@@ -1509,7 +1770,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-05").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-06").catch(() => {}));
 }
 
 applyPalette(activePalette);
