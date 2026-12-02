@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "karafs-food-log-shell-v58";
-const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1202-08", "./app.js?v=2026-1202-08", "./manifest.webmanifest?v=2026-1202-08", "./icon.svg?v=2026-1202-08", "./food-catalog.json?v=2026-1202-08"];
+const CACHE_NAME = "karafs-food-log-shell-v59";
+const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1202-09", "./app.js?v=2026-1202-09", "./manifest.webmanifest?v=2026-1202-09", "./icon.svg?v=2026-1202-09", "./food-catalog.json?v=2026-1202-09"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
