@@ -33,7 +33,7 @@ self.addEventListener("fetch", event => {
 
 function streamVoskModelArchive(archiveUrl) {
   const baseUrl = new URL(".", archiveUrl);
-  const parts = ["vosk-model-small-fa-0.42.tar.gz.part-00", "vosk-model-small-fa-0.42.tar.gz.part-01"];
+  const parts = ["vosk-model-small-fa-0.42.tar.gz.part-00", "vosk-model-small-fa-0.42.tar.gz.part-01", "vosk-model-small-fa-0.42.tar.gz.part-02"];
   const body = new ReadableStream({
     async start(controller) {
       try {

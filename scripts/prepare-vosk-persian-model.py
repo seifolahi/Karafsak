@@ -15,7 +15,7 @@ MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip"
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "dist" / "voice-test-assets"
 ARCHIVE_NAME = "vosk-model-small-fa-0.42.tar.gz"
 MODEL_DIR_NAME = "vosk-model-small-fa-0.42"
-CHUNK_SIZE = 28_000_000  # Keep each Git-hosted file below the Sites 32 MiB object limit.
+CHUNK_SIZE = 24_000_000  # Keep each file below the Sites 25 MiB deployment limit.
 
 
 def download_archive(destination: Path) -> None:
