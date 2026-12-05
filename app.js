@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱۱";
+const APP_VERSION = "۱.۶.۱۲";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -969,7 +969,7 @@ function downloadBackup() {
   };
   const payload = {
     app: "karafsak",
-    version: 6,
+    version: 7,
     day: today,
     targets,
     goal: targets.calories,
@@ -978,6 +978,7 @@ function downloadBackup() {
     fatGoal: targets.fat,
     backedUpAt: new Date().toISOString(),
     entriesByDay: Object.fromEntries(backupDates.map(date => [date, Array.isArray(state.entries[date]) ? state.entries[date] : []])),
+    exerciseLogsByDay: Object.fromEntries(backupDates.map(date => [date, Array.isArray(state.exerciseLogs[date]) ? state.exerciseLogs[date] : []])),
     todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
     todayExercises: Array.isArray(state.exerciseLogs[today]) ? state.exerciseLogs[today] : [],
     favorites: state.favorites,
@@ -1018,7 +1019,7 @@ async function shareApp() {
 }
 
 function restoreBackup(payload) {
-  const supportedVersion = [1, 2, 3, 4, 5, 6].includes(payload?.version);
+  const supportedVersion = [1, 2, 3, 4, 5, 6, 7].includes(payload?.version);
   const backupTargets = payload?.targets && typeof payload.targets === "object" && !Array.isArray(payload.targets) ? payload.targets : {};
   const backupGoalValue = Number(backupTargets.calories ?? payload?.goal);
   const hasBackupGoal = Number.isFinite(backupGoalValue) && backupGoalValue > 0;
@@ -1030,10 +1031,11 @@ function restoreBackup(payload) {
   const hasBackupFatGoal = Number.isFinite(backupFatGoalValue) && backupFatGoalValue > 0;
   const hasAllTargets = hasBackupGoal && hasBackupProteinGoal && hasBackupCarbsGoal && hasBackupFatGoal;
   const hasMonthlyEntries = payload?.version >= 6 && payload.entriesByDay && typeof payload.entriesByDay === "object" && !Array.isArray(payload.entriesByDay);
+  const hasMonthlyExercises = payload?.version >= 7 && payload.exerciseLogsByDay && typeof payload.exerciseLogsByDay === "object" && !Array.isArray(payload.exerciseLogsByDay);
   const isDateKey = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) && localDateKey(dateFromKey(String(value))) === String(value);
   const validBackupDate = isDateKey(payload?.day);
   const supportedApp = payload?.app === "karafsak" || payload?.app === "seh-lari";
-  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version >= 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || (payload.version >= 5 && !Array.isArray(payload.todayExercises)) || (payload.version >= 6 && (!hasAllTargets || !hasMonthlyEntries || !validBackupDate)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version >= 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || (payload.version >= 5 && !Array.isArray(payload.todayExercises)) || (payload.version >= 6 && (!hasAllTargets || !hasMonthlyEntries || !validBackupDate)) || (payload.version >= 7 && !hasMonthlyExercises) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
@@ -1072,7 +1074,7 @@ function restoreBackup(payload) {
   const entriesByDay = hasMonthlyEntries
     ? Object.fromEntries(backupDates.map(date => [date, sanitizeEntries(Array.isArray(payload.entriesByDay[date]) ? payload.entriesByDay[date] : [])]))
     : null;
-  const exercises = payload.version >= 5 ? payload.todayExercises.map((item, index) => {
+  const sanitizeExercises = items => items.map((item, index) => {
     if (!item || typeof item !== "object" || !String(item.title || "").trim() || !Number.isFinite(Number(item.calories)) || Number(item.calories) <= 0) return null;
     return {
       id: String(item.id || `restored-exercise-${Date.now()}-${index}`),
@@ -1080,7 +1082,11 @@ function restoreBackup(payload) {
       calories: Math.min(99999, Math.round(asNumber(item.calories))),
       createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
     };
-  }).filter(Boolean) : null;
+  }).filter(Boolean);
+  const exercises = payload.version >= 5 ? sanitizeExercises(payload.todayExercises) : null;
+  const exercisesByDay = hasMonthlyExercises
+    ? Object.fromEntries(backupDates.map(date => [date, sanitizeExercises(Array.isArray(payload.exerciseLogsByDay[date]) ? payload.exerciseLogsByDay[date] : [])]))
+    : null;
   const favorites = [...new Set(payload.favorites.filter(id => typeof id === "string" && id.trim()).map(id => id.trim()))];
   const customFoods = payload.customFoods.filter(food => food && typeof food === "object" && String(food.id || "").trim() && String(food.name || "").trim()).map(food => {
     const unit = String(food.unit || "گرم").trim();
@@ -1100,7 +1106,7 @@ function restoreBackup(payload) {
     };
   });
   const restoreDate = entriesByDay ? backupEndKey : today;
-  const exerciseNotice = exercises ? "فعالیت ورزشی روز پشتیبان هم بازیابی می‌شود." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
+  const exerciseNotice = exercisesByDay ? "فعالیت‌های ورزشی ۳۰ روز منتهی به تاریخ پشتیبان هم بازیابی می‌شوند." : exercises ? "فعالیت ورزشی روز پشتیبان هم بازیابی می‌شود." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
   const foodNotice = entriesByDay ? "غذاهای ۳۰ روز منتهی به تاریخ پشتیبان" : "غذاهای امروز";
   const message = `پشتیبان ${validBackupDate ? backupEndKey : "نامشخص"} بازیابی می‌شود. ${foodNotice}، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} ثبت‌های خارج از این بازه حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
@@ -1109,7 +1115,11 @@ function restoreBackup(payload) {
   } else {
     state.entries[today] = todayEntries;
   }
-  if (exercises) state.exerciseLogs[restoreDate] = exercises;
+  if (exercisesByDay) {
+    for (const date of backupDates) state.exerciseLogs[date] = exercisesByDay[date];
+  } else if (exercises) {
+    state.exerciseLogs[restoreDate] = exercises;
+  }
   state.favorites = favorites;
   state.customFoods = customFoods;
   state.goal = restoredGoal;
