@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۹";
+const APP_VERSION = "۱.۶.۱۰";
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [
@@ -119,6 +119,7 @@ let categories = fallbackCategories.slice();
 let remoteFoods = [];
 let catalogLoading = true;
 let catalogLoaded = false;
+let catalogReadyPromise = null;
 let activeMeal = "breakfast";
 let activeCategory = null;
 let activeTab = "all";
@@ -126,6 +127,8 @@ let pickerReturnState = null;
 let activeProgressMetric = "calories";
 const activeMealMetrics = Object.fromEntries(meals.map(meal => [meal.id, "calories"]));
 let selectedFood = null;
+let editingEntryId = null;
+let editingEntryDate = null;
 let deferredInstallPrompt = null;
 const dialog = document.getElementById("foodDialog");
 const drawer = document.getElementById("appDrawer");
@@ -353,7 +356,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1202-09", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1205-01", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -480,6 +483,8 @@ function returnToPicker(fallbackTab = "all") {
 
 function openPicker(mealId, initialTab = "all", restore = null) {
   dialog.classList.add("picker-dialog");
+  editingEntryId = null;
+  editingEntryDate = null;
   activeMeal = mealId;
   activeCategory = restore?.category || null;
   const requestedTab = restore?.tab || initialTab;
@@ -513,6 +518,8 @@ function openPicker(mealId, initialTab = "all", restore = null) {
 function openQuickCalorie() {
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
+  editingEntryId = null;
+  editingEntryDate = null;
   const meal = meals.find(item => item.id === activeMeal) || meals[0];
   dialog.innerHTML = `
     <div class="sheet-content">
@@ -684,35 +691,53 @@ function openSmartGoalSettings() {
   form?.addEventListener("change", () => updateSmartGoalPreview(form));
 }
 
-function openPortion(food) {
+function openPortion(food, existingEntry = null, existingEntryDate = selectedDate) {
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
   selectedFood = food;
+  editingEntryId = existingEntry ? String(existingEntry.id) : null;
+  editingEntryDate = existingEntry ? existingEntryDate : null;
+  const meal = meals.find(item => item.id === (existingEntry?.mealId || activeMeal)) || meals[0];
   const usesItem = food.unit && food.unit !== "گرم";
-  const initialAmount = "";
+  const initialUnit = existingEntry && usesItem && existingEntry.unit === food.unit ? "unit" : "g";
+  let initialAmount = "";
+  if (existingEntry) {
+    if (existingEntry.unit === "گرم" || initialUnit === "unit") {
+      initialAmount = existingEntry.amount;
+    } else {
+      const loggedGrams = Number(existingEntry.grams);
+      const estimatedGrams = loggedGrams > 0
+        ? loggedGrams
+        : foodCalories(food) > 0 && Number(existingEntry.calories) > 0
+          ? Number(existingEntry.calories) / foodCalories(food) * 100
+          : asNumber(existingEntry.amount);
+      initialAmount = estimatedGrams;
+    }
+  }
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>افزودن ${meals.find(item => item.id === activeMeal)?.title || "غذا"}</h2><p>مقدار مصرف را وارد کنید</p></div></div>
-        <button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>${existingEntry ? "ویرایش غذا" : `افزودن ${meal.title}`}</h2><p>${existingEntry ? `وعدهٔ ${meal.title}` : "مقدار مصرف را وارد کنید"}</p></div></div>
+        ${existingEntry ? `<button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>` : `<button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>`}
       </div>
       <div class="portion-form">
         <div class="selected-food"><h3>${escapeHtml(food.name)}</h3><p>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</p></div>
         <label class="portion-label" for="portionAmount">میزان مصرف</label>
         <div class="portion-controls">
           <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="10" aria-label="کم کردن">−</button>
-          <input id="portionAmount" class="portion-input" type="text" data-numeric-input value="${initialAmount}" placeholder="۰" inputmode="decimal" />
+          <input id="portionAmount" class="portion-input" type="text" data-numeric-input value="${escapeHtml(initialAmount)}" placeholder="۰" inputmode="decimal" />
           <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="10" aria-label="زیاد کردن">+</button>
         </div>
         <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
-          <option value="g" selected>گرم</option>
-          ${usesItem ? `<option value="unit">${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
+          <option value="g" ${initialUnit === "g" ? "selected" : ""}>گرم</option>
+          ${usesItem ? `<option value="unit" ${initialUnit === "unit" ? "selected" : ""}>${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
         </select>
         <div class="portion-preview"><span>کالری این مقدار</span><strong id="portionCalories">${formatNumber(foodCalories(food) * initialAmount / 100)} کالری</strong></div>
         <div class="nutrition-preview"><span>پروتئین <b id="portionProtein">${formatNumber(food.protein || 0)} گرم</b></span><span>کربوهیدرات <b id="portionCarbs">${formatNumber(food.carbs || 0)} گرم</b></span><span>چربی <b id="portionFat">${formatNumber(food.fat || 0)} گرم</b></span></div>
-        <button class="primary-button" type="button" data-action="save-food-entry">ثبت در ${meals.find(item => item.id === activeMeal)?.title || "وعده"}</button>
+        <button class="primary-button" type="button" data-action="save-food-entry">${existingEntry ? "ذخیره تغییرات" : `ثبت در ${meal.title}`}</button>
       </div>
     </div>`;
+  if (!dialog.open) dialog.showModal();
   updatePortionSteps();
   updatePortionPreview();
 }
@@ -747,34 +772,68 @@ function addSelectedFood() {
   const unitMode = dialog.querySelector("#portionUnit")?.value || "g";
   const grams = unitMode === "unit" ? amount * (Number(selectedFood.gramsPerUnit) || 1) : amount;
   const factor = grams / 100;
-  if (!state.entries[selectedDate]) state.entries[selectedDate] = [];
-  state.entries[selectedDate].push({
-    id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  const entryDate = editingEntryId ? (editingEntryDate || selectedDate) : selectedDate;
+  if (!Array.isArray(state.entries[entryDate])) state.entries[entryDate] = [];
+  const entries = state.entries[entryDate];
+  const existingEntry = editingEntryId ? entries.find(item => String(item.id) === editingEntryId) : null;
+  if (editingEntryId && !existingEntry) {
+    showToast("ثبت غذا پیدا نشد.");
+    return;
+  }
+  const entryData = {
     foodId: String(selectedFood.id),
     name: selectedFood.name,
-    mealId: activeMeal,
+    mealId: existingEntry?.mealId || activeMeal,
     amount,
     unit: unitMode === "unit" ? selectedFood.unit : "گرم",
+    grams,
     calories: Math.round(foodCalories(selectedFood) * factor),
     protein: Math.round((Number(selectedFood.protein) || 0) * factor * 10) / 10,
     carbs: Math.round((Number(selectedFood.carbs) || 0) * factor * 10) / 10,
     fat: Math.round((Number(selectedFood.fat) || 0) * factor * 10) / 10,
-    createdAt: new Date().toISOString(),
-  });
-  state.usage[selectedFood.id] = (Number(state.usage[selectedFood.id]) || 0) + 1;
+  };
+  if (existingEntry) {
+    Object.assign(existingEntry, entryData, { updatedAt: new Date().toISOString() });
+  } else {
+    entries.push({
+      id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ...entryData,
+      createdAt: new Date().toISOString(),
+    });
+    state.usage[selectedFood.id] = (Number(state.usage[selectedFood.id]) || 0) + 1;
+  }
   persist();
+  const wasEditing = Boolean(existingEntry);
   dialog.close();
   selectedFood = null;
+  editingEntryId = null;
+  editingEntryDate = null;
   renderDashboard();
-  showToast("غذا به وعده اضافه شد.");
+  showToast(wasEditing ? "غذا ویرایش شد." : "غذا به وعده اضافه شد.");
 }
 
-function openEditEntry(entryId) {
-  const entry = entriesForSelectedDate().find(item => String(item.id) === String(entryId));
+async function openEditEntry(entryId) {
+  const entryDate = selectedDate;
+  const entry = (Array.isArray(state.entries[entryDate]) ? state.entries[entryDate] : []).find(item => String(item.id) === String(entryId));
   if (!entry) return;
+  const quick = entry.quickCalories === true;
+  if (!quick && catalogReadyPromise) await catalogReadyPromise;
+  if (selectedDate !== entryDate) return;
+  const foods = !quick ? allFoods() : [];
+  const databaseFood = !quick
+    ? foods.find(food => String(food.id) === String(entry.foodId))
+      || (foods.filter(food => cleanFoodName(food.name).trim() === cleanFoodName(entry.name).trim()).length === 1
+        ? foods.find(food => cleanFoodName(food.name).trim() === cleanFoodName(entry.name).trim())
+        : null)
+    : null;
+  if (databaseFood) {
+    openPortion(databaseFood, entry, entryDate);
+    return;
+  }
   dialog.classList.remove("picker-dialog");
   selectedFood = null;
-  const quick = entry.quickCalories === true;
+  editingEntryId = null;
+  editingEntryDate = null;
   const meal = meals.find(item => item.id === entry.mealId) || meals[0];
   dialog.innerHTML = `
     <div class="sheet-content">
@@ -818,6 +877,8 @@ function updateEditEntryNutrition() {
 function openCustomFoodForm(existingFood = null) {
   pickerReturnState = capturePickerReturnState();
   dialog.classList.remove("picker-dialog");
+  editingEntryId = null;
+  editingEntryDate = null;
   const editing = Boolean(existingFood);
   const returnAction = editing ? "back-to-custom" : "back-to-picker";
   const hasAlternateUnit = editing && existingFood.unit && existingFood.unit !== "گرم" && Number(existingFood.gramsPerUnit) > 0;
@@ -850,6 +911,8 @@ function closeDialog() {
   dialog.close();
   dialog.classList.remove("picker-dialog");
   selectedFood = null;
+  editingEntryId = null;
+  editingEntryDate = null;
   pickerReturnState = null;
 }
 
@@ -886,15 +949,28 @@ function setDrawerOpen(open) {
 
 function downloadBackup() {
   const today = localDateKey(new Date());
+  const backupDates = Array.from({ length: 30 }, (_, index) => {
+    const date = dateFromKey(today);
+    date.setDate(date.getDate() - 29 + index);
+    return localDateKey(date);
+  });
+  const targets = {
+    calories: Number(state.goal) || DEFAULT_GOAL,
+    protein: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
+    carbs: Number(state.carbsGoal) || DEFAULT_CARBS_GOAL,
+    fat: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
+  };
   const payload = {
     app: "karafsak",
-    version: 5,
+    version: 6,
     day: today,
-    goal: Number(state.goal) || DEFAULT_GOAL,
-    proteinGoal: Number(state.proteinGoal) || DEFAULT_PROTEIN_GOAL,
-    carbsGoal: Number(state.carbsGoal) || DEFAULT_CARBS_GOAL,
-    fatGoal: Number(state.fatGoal) || DEFAULT_FAT_GOAL,
+    targets,
+    goal: targets.calories,
+    proteinGoal: targets.protein,
+    carbsGoal: targets.carbs,
+    fatGoal: targets.fat,
     backedUpAt: new Date().toISOString(),
+    entriesByDay: Object.fromEntries(backupDates.map(date => [date, Array.isArray(state.entries[date]) ? state.entries[date] : []])),
     todayEntries: Array.isArray(state.entries[today]) ? state.entries[today] : [],
     todayExercises: Array.isArray(state.exerciseLogs[today]) ? state.exerciseLogs[today] : [],
     favorites: state.favorites,
@@ -935,28 +1011,38 @@ async function shareApp() {
 }
 
 function restoreBackup(payload) {
-  const supportedVersion = payload?.version === 1 || payload?.version === 2 || payload?.version === 3 || payload?.version === 4 || payload?.version === 5;
-  const backupGoalValue = Number(payload?.goal);
+  const supportedVersion = [1, 2, 3, 4, 5, 6].includes(payload?.version);
+  const backupTargets = payload?.targets && typeof payload.targets === "object" && !Array.isArray(payload.targets) ? payload.targets : {};
+  const backupGoalValue = Number(backupTargets.calories ?? payload?.goal);
   const hasBackupGoal = Number.isFinite(backupGoalValue) && backupGoalValue > 0;
-  const backupProteinGoalValue = Number(payload?.proteinGoal);
+  const backupProteinGoalValue = Number(backupTargets.protein ?? payload?.proteinGoal);
   const hasBackupProteinGoal = Number.isFinite(backupProteinGoalValue) && backupProteinGoalValue > 0;
-  const backupCarbsGoalValue = Number(payload?.carbsGoal);
+  const backupCarbsGoalValue = Number(backupTargets.carbs ?? payload?.carbsGoal);
   const hasBackupCarbsGoal = Number.isFinite(backupCarbsGoalValue) && backupCarbsGoalValue > 0;
-  const backupFatGoalValue = Number(payload?.fatGoal);
+  const backupFatGoalValue = Number(backupTargets.fat ?? payload?.fatGoal);
   const hasBackupFatGoal = Number.isFinite(backupFatGoalValue) && backupFatGoalValue > 0;
+  const hasAllTargets = hasBackupGoal && hasBackupProteinGoal && hasBackupCarbsGoal && hasBackupFatGoal;
+  const hasMonthlyEntries = payload?.version >= 6 && payload.entriesByDay && typeof payload.entriesByDay === "object" && !Array.isArray(payload.entriesByDay);
+  const isDateKey = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) && localDateKey(dateFromKey(String(value))) === String(value);
+  const validBackupDate = isDateKey(payload?.day);
   const supportedApp = payload?.app === "karafsak" || payload?.app === "seh-lari";
-  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version >= 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || (payload.version >= 5 && !Array.isArray(payload.todayExercises)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
+  if (!payload || !supportedApp || !supportedVersion || (payload.version >= 2 && !hasBackupGoal) || (payload.version >= 3 && !hasBackupProteinGoal) || (payload.version >= 4 && (!hasBackupCarbsGoal || !hasBackupFatGoal)) || (payload.version >= 5 && !Array.isArray(payload.todayExercises)) || (payload.version >= 6 && (!hasAllTargets || !hasMonthlyEntries || !validBackupDate)) || !Array.isArray(payload.todayEntries) || !Array.isArray(payload.favorites) || !Array.isArray(payload.customFoods)) {
     throw new Error("فایل پشتیبان معتبر نیست.");
   }
   const today = localDateKey(new Date());
+  const backupEndKey = validBackupDate ? String(payload.day) : today;
+  const backupDates = Array.from({ length: 30 }, (_, index) => {
+    const date = dateFromKey(backupEndKey);
+    date.setDate(date.getDate() - 29 + index);
+    return localDateKey(date);
+  });
   const restoredGoal = hasBackupGoal ? Math.min(99999, Math.round(backupGoalValue)) : state.goal;
   const restoredProteinGoal = hasBackupProteinGoal ? Math.min(9999, backupProteinGoalValue) : state.proteinGoal;
   const restoredCarbsGoal = hasBackupCarbsGoal ? Math.min(9999, backupCarbsGoalValue) : state.carbsGoal;
   const restoredFatGoal = hasBackupFatGoal ? Math.min(9999, backupFatGoalValue) : state.fatGoal;
   const includedGoals = [hasBackupGoal && "هدف کالری", hasBackupProteinGoal && "هدف پروتئین", hasBackupCarbsGoal && "هدف کربوهیدرات", hasBackupFatGoal && "هدف چربی"].filter(Boolean);
   const goalNotice = includedGoals.length ? `${includedGoals.join(" و ")} از فایل بازیابی می‌شود.` : "هدف‌های فعلی حفظ می‌شوند.";
-  const backupDay = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.day || "")) ? payload.day : "نامشخص";
-  const entries = payload.todayEntries.map((entry, index) => {
+  const sanitizeEntries = entries => entries.map((entry, index) => {
     if (!entry || typeof entry !== "object" || !String(entry.name || "").trim() || !Number.isFinite(Number(entry.calories))) return null;
     const mealId = meals.some(meal => meal.id === entry.mealId) ? entry.mealId : meals[0].id;
     return {
@@ -966,6 +1052,7 @@ function restoreBackup(payload) {
       mealId,
       amount: Math.max(0, asNumber(entry.amount)),
       unit: String(entry.unit || "گرم").slice(0, 40),
+      grams: Math.max(0, asNumber(entry.grams)),
       calories: Math.max(0, Math.round(asNumber(entry.calories))),
       protein: Math.max(0, asNumber(entry.protein)),
       carbs: Math.max(0, asNumber(entry.carbs)),
@@ -974,6 +1061,10 @@ function restoreBackup(payload) {
       createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
     };
   }).filter(Boolean);
+  const todayEntries = sanitizeEntries(payload.todayEntries);
+  const entriesByDay = hasMonthlyEntries
+    ? Object.fromEntries(backupDates.map(date => [date, sanitizeEntries(Array.isArray(payload.entriesByDay[date]) ? payload.entriesByDay[date] : [])]))
+    : null;
   const exercises = payload.version >= 5 ? payload.todayExercises.map((item, index) => {
     if (!item || typeof item !== "object" || !String(item.title || "").trim() || !Number.isFinite(Number(item.calories)) || Number(item.calories) <= 0) return null;
     return {
@@ -1001,18 +1092,24 @@ function restoreBackup(payload) {
       custom: true,
     };
   });
-  const exerciseNotice = exercises ? "فعالیت‌های ورزشی امروز هم از فایل بازیابی می‌شوند." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
-  const message = `پشتیبان ${backupDay} برای امروز بازیابی می‌شود. غذاهای امروز، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} غذاهای روزهای دیگر حفظ می‌شوند. ادامه می‌دهید؟`;
+  const restoreDate = entriesByDay ? backupEndKey : today;
+  const exerciseNotice = exercises ? "فعالیت ورزشی روز پشتیبان هم بازیابی می‌شود." : "فعالیت‌های ورزشی فعلی بدون تغییر می‌مانند.";
+  const foodNotice = entriesByDay ? "غذاهای ۳۰ روز منتهی به تاریخ پشتیبان" : "غذاهای امروز";
+  const message = `پشتیبان ${validBackupDate ? backupEndKey : "نامشخص"} بازیابی می‌شود. ${foodNotice}، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} ثبت‌های خارج از این بازه حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
-  state.entries[today] = entries;
-  if (exercises) state.exerciseLogs[today] = exercises;
+  if (entriesByDay) {
+    for (const date of backupDates) state.entries[date] = entriesByDay[date];
+  } else {
+    state.entries[today] = todayEntries;
+  }
+  if (exercises) state.exerciseLogs[restoreDate] = exercises;
   state.favorites = favorites;
   state.customFoods = customFoods;
   state.goal = restoredGoal;
   state.proteinGoal = restoredProteinGoal;
   state.carbsGoal = restoredCarbsGoal;
   state.fatGoal = restoredFatGoal;
-  selectedDate = today;
+  selectedDate = restoreDate;
   persist();
   renderDashboard();
   setDrawerOpen(false);
@@ -1491,6 +1588,8 @@ dialog.addEventListener("click", event => {
 dialog.addEventListener("close", () => {
   pickerReturnState = null;
   selectedFood = null;
+  editingEntryId = null;
+  editingEntryDate = null;
   dialog.classList.remove("picker-dialog");
 });
 
@@ -1509,13 +1608,14 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1202-09").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1205-01").catch(() => {}));
 }
 
 applyPalette(activePalette);
 applyTheme(activeTheme);
 document.getElementById("appVersion").textContent = APP_VERSION;
 renderDashboard();
-initializeCatalog().then(() => {
+catalogReadyPromise = initializeCatalog();
+catalogReadyPromise.then(() => {
   if (dialog.open && dialog.querySelector("#catalogContent")) renderCatalogContent();
 });

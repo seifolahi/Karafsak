@@ -7,10 +7,10 @@
     <meta name="apple-mobile-web-app-title" content="کرفسک" />
     <meta name="description" content="کرفسک؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
     <script>try { const palettes = ["lavender", "sunrise", "berry", "rose", "forest", "sage"]; const savedTheme = localStorage.getItem("karafsak-theme") ?? localStorage.getItem("seh-lari-theme"); if (savedTheme && !localStorage.getItem("karafsak-theme")) localStorage.setItem("karafsak-theme", savedTheme); document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light"; const savedPalette = localStorage.getItem("karafsak-palette"); document.documentElement.dataset.palette = palettes.includes(savedPalette) ? savedPalette : "sage"; } catch (_) { document.documentElement.dataset.palette = "sage"; }</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1202-09" />
-    <link rel="icon" href="./icon.svg?v=2026-1202-09" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1205-01" />
+    <link rel="icon" href="./icon.svg?v=2026-1205-01" type="image/svg+xml" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1202-09" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1205-01" />
   </head>
   <body>
     <div class="app-shell">
@@ -22,7 +22,7 @@
           <h1>کرفسک</h1>
         </div>
         <div class="topbar-actions">
-          <img class="brand-mark" src="./icon.svg?v=2026-1202-09" alt="کرفسک" />
+          <img class="brand-mark" src="./icon.svg?v=2026-1205-01" alt="کرفسک" />
           <button id="installButton" class="install-button" type="button" hidden aria-label="نصب برنامه">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
             <span>نصب</span>
@@ -113,7 +113,7 @@
       <section class="drawer-section" aria-labelledby="drawerToolsTitle">
         <h3 class="drawer-section-title" id="drawerToolsTitle">ابزارها</h3>
         <div class="drawer-actions">
-          <a class="drawer-action drawer-link" href="./voice-test.html?v=2026-1202-09">
+          <a class="drawer-action drawer-link" href="./voice-test.html?v=2026-1205-01">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
             <span class="drawer-action-copy"><strong>آزمایش تبدیل گفتار</strong><small>تست مدل فارسی روی همین دستگاه</small></span>
           </a>
@@ -146,7 +146,7 @@
         <div class="drawer-actions">
           <button class="drawer-action" type="button" data-action="backup-data">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
-            <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>غذا و ورزش امروز، هدف‌ها و فهرست‌های شخصی</small></span>
+            <span class="drawer-action-copy"><strong>گرفتن فایل پشتیبان</strong><small>غذاهای یک ماه اخیر، هدف‌ها و فهرست‌های شخصی</small></span>
           </button>
           <button class="drawer-action" type="button" data-action="restore-data">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
@@ -156,13 +156,13 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
             <span class="drawer-action-copy"><strong>حذف همه اطلاعات</strong><small>غذاها، هدف‌ها و فهرست‌های شخصی</small></span>
           </button>
-          <p class="drawer-note">ثبت‌های روزهای دیگر در فایل پشتیبان قرار نمی‌گیرند.</p>
+          <p class="drawer-note">ورزش امروز و غذاهای یک ماه اخیر در فایل پشتیبان قرار می‌گیرند.</p>
         </div>
       </section>
       <input id="restoreFileInput" type="file" accept=".json,application/json" hidden />
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1202-09" defer></script>
+    <script src="./app.js?v=2026-1205-01" defer></script>
   </body>
 </html>
