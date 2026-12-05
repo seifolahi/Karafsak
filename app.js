@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱۳";
+const APP_VERSION = "۱.۶.۱۴";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {

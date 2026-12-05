@@ -50,7 +50,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .drawer-action-copy { display: grid; gap: 4px; }
 .drawer-action-copy strong { color: #414a43; font-size: 12px; }
 .drawer-action-copy small { color: #909891; font-size: 10px; line-height: 1.6; }
-.drawer-note { margin: 4px 3px 0; color: #9ba29d; font-size: 10px; line-height: 1.8; }
 .danger-action { border-color: #f0deda; background: #fff9f8; }
 .danger-action > svg, .danger-action .drawer-action-copy strong { color: #bd6660; stroke: #bd6660; }
 .drawer-action:focus-visible, .brand-mark:focus-visible { outline: 3px solid rgba(89, 189, 138, .3); outline-offset: 3px; }
@@ -481,7 +480,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .today-button { color: var(--md-primary); }
 .app-drawer, .food-dialog { border-color: var(--md-outline-variant); background: var(--md-surface-container-low); color: var(--md-on-surface); box-shadow: var(--shadow); }
 .drawer-eyebrow { color: var(--md-primary); }
-.drawer-section-title, .drawer-note { color: var(--md-on-surface-muted); }
+.drawer-section-title { color: var(--md-on-surface-muted); }
 .drawer-action { border-color: var(--md-outline-variant); background: var(--md-surface-container); }
 .drawer-action-copy strong { color: var(--md-on-surface); }
 .drawer-action-copy small { color: var(--md-on-surface-muted); }
