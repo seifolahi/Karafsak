@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱۴";
+const APP_VERSION = "۱.۶.۱۵";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -363,7 +363,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1205-01", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1205-06", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
