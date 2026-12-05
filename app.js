@@ -1,7 +1,14 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱۰";
+const APP_VERSION = "۱.۶.۱۱";
+
+// Remove the speech model saved by earlier versions from this browser.
+try {
+  const legacyModelRemoval = indexedDB.deleteDatabase("/vosk");
+  legacyModelRemoval.onerror = () => {};
+  legacyModelRemoval.onblocked = () => {};
+} catch (_) {}
 const THEME_STORAGE_KEY = "karafsak-theme";
 const THEME_PALETTE_STORAGE_KEY = "karafsak-palette";
 const PALETTE_OPTIONS = [

@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "karafs-food-log-shell-v60";
-const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1205-01", "./app.js?v=2026-1205-01", "./manifest.webmanifest?v=2026-1205-01", "./icon.svg?v=2026-1205-01", "./food-catalog.json?v=2026-1205-01"];
+const CACHE_NAME = "karafs-food-log-shell-v61";
+const SHELL_FILES = ["./", "./index.html", "./styles.css?v=2026-1205-02", "./app.js?v=2026-1205-02", "./manifest.webmanifest?v=2026-1205-02", "./icon.svg?v=2026-1205-02", "./food-catalog.json?v=2026-1205-02"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
@@ -15,10 +15,6 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith("/vosk-model-small-fa-0.42.tar.gz")) {
-    event.respondWith(streamVoskModelArchive(request.url));
-    return;
-  }
   if (request.mode === "navigate") {
     event.respondWith(fetch(request, { cache: "no-cache" }).catch(async () =>
       (await caches.match(request)) ?? (await caches.match("./index.html")) ?? Response.error()));
@@ -35,32 +31,3 @@ self.addEventListener("fetch", event => {
     }).catch(() => Response.error());
   }));
 });
-
-function streamVoskModelArchive(archiveUrl) {
-  const baseUrl = new URL(".", archiveUrl);
-  const parts = ["vosk-model-small-fa-0.42.tar.gz.part-00", "vosk-model-small-fa-0.42.tar.gz.part-01", "vosk-model-small-fa-0.42.tar.gz.part-02"];
-  const body = new ReadableStream({
-    async start(controller) {
-      try {
-        for (const part of parts) {
-          const response = await fetch(new URL(part, baseUrl));
-          if (!response.ok || !response.body) throw new Error(`Model download failed (${response.status})`);
-          const reader = response.body.getReader();
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              controller.enqueue(value);
-            }
-          } finally {
-            reader.releaseLock();
-          }
-        }
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      }
-    }
-  });
-  return new Response(body, { headers: { "Content-Type": "application/gzip", "Cache-Control": "no-store" } });
-}
