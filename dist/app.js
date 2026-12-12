@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۲۲";
+const APP_VERSION = "۱.۶.۲۳";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -27,6 +27,7 @@ const DEFAULT_FAT_GOAL = 70;
 const ringLength = 270.18;
 const numberFormat = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
 const foodNameCollator = new Intl.Collator("fa-IR", { numeric: true, sensitivity: "base" });
+const foodSearchNames = new WeakMap();
 
 const fallbackCategories = [
   { id: "69563bf4-e27d-456f-97f9-37b99eb0ec29", name: "چربی‌ها" },
@@ -96,11 +97,32 @@ function cleanFoodName(value) {
   return String(value ?? "").replace(/\s*\(حرام در اسلام\)/g, "");
 }
 
+function storedUsageCount(usage, id) {
+  const count = usage && Object.hasOwn(usage, id) ? usage[id] : undefined;
+  return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
+function customUsageCounts(foods, usage, entriesByDay = {}) {
+  const counts = new Map(foods.map(food => [String(food.id), storedUsageCount(usage, food.id)]));
+  const missing = new Set([...counts].filter(([, count]) => count === undefined).map(([id]) => id));
+  if (missing.size) {
+    for (const id of missing) counts.set(id, 0);
+    for (const entries of Object.values(entriesByDay)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        const id = String(entry?.foodId);
+        if (missing.has(id)) counts.set(id, counts.get(id) + 1);
+      }
+    }
+  }
+  return Object.fromEntries(counts);
+}
+
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!saved || typeof saved !== "object") return freshState();
-    return {
+    const loaded = {
       ...freshState(),
       ...saved,
       goal: Number(saved.goal) > 0 ? Number(saved.goal) : DEFAULT_GOAL,
@@ -115,6 +137,8 @@ function loadState() {
       customFoods: Array.isArray(saved.customFoods) ? saved.customFoods.map(food => food?.name ? { ...food, name: cleanFoodName(food.name) } : food) : [],
       usage: saved.usage && typeof saved.usage === "object" ? saved.usage : {},
     };
+    Object.assign(loaded.usage, customUsageCounts(loaded.customFoods.filter(Boolean), loaded.usage, loaded.entries));
+    return loaded;
   } catch (_) {
     return freshState();
   }
@@ -407,8 +431,92 @@ function foodCalories(food) {
   return asNumber(food?.calories ?? food?.caloriesPer100g ?? food?.calorie ?? food?.kcal);
 }
 
-function sortFoodsByName(foodList) {
-  return [...foodList].sort((first, second) => foodNameCollator.compare(first.name, second.name) || String(first.id).localeCompare(String(second.id)));
+function compareFoodNames(first, second) {
+  return foodNameCollator.compare(first.name, second.name) || String(first.id).localeCompare(String(second.id));
+}
+
+function compareFoodUsage(first, second) {
+  return (storedUsageCount(state.usage, second.id) ?? 0) - (storedUsageCount(state.usage, first.id) ?? 0)
+    || compareFoodNames(first, second);
+}
+
+function normalizeFoodSearch(value) {
+  return normalizeDigits(String(value ?? "").normalize("NFKC"))
+    .toLocaleLowerCase("fa-IR")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[\p{M}ـ]/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function editDistance(query, candidate) {
+  let previousPrevious;
+  let previous = Array.from({ length: candidate.length + 1 }, (_, index) => index);
+  let current = new Array(candidate.length + 1);
+  for (let row = 1; row <= query.length; row++) {
+    current[0] = row;
+    for (let column = 1; column <= candidate.length; column++) {
+      current[column] = Math.min(
+        previous[column] + 1,
+        current[column - 1] + 1,
+        previous[column - 1] + Number(query[row - 1] !== candidate[column - 1]),
+      );
+      if (row > 1 && column > 1 && query[row - 1] === candidate[column - 2] && query[row - 2] === candidate[column - 1]) {
+        current[column] = Math.min(current[column], previousPrevious[column - 2] + 1);
+      }
+    }
+    const spare = previousPrevious;
+    previousPrevious = previous;
+    previous = current;
+    current = spare ?? new Array(candidate.length + 1);
+  }
+  return previous[candidate.length];
+}
+
+function foodSearchDistance(query, words, limit) {
+  let best = limit + 1;
+  // Compare whole words and adjacent word groups so extra words in the food name are free.
+  for (let start = 0; start < words.length; start++) {
+    let candidate = "";
+    for (let end = start; end < words.length; end++) {
+      candidate += words[end];
+      if (candidate.length > query.length + limit) break;
+      if (Math.abs(candidate.length - query.length) < best) {
+        best = Math.min(best, editDistance(query, candidate));
+        if (best === 1) return best;
+      }
+    }
+  }
+  return best;
+}
+
+function searchFoods(foods, query, compareFoods, prioritizeExact) {
+  const compactQuery = query.replaceAll(" ", "");
+  const limit = compactQuery.length < 3 ? 0 : compactQuery.length < 7 ? 1 : 2;
+  const direct = [];
+  const nearby = [];
+  for (const food of foods) {
+    let searchName = foodSearchNames.get(food);
+    if (!searchName || searchName.original !== food.name) {
+      const normalized = normalizeFoodSearch(food.name);
+      searchName = { original: food.name, compact: normalized.replaceAll(" ", ""), words: normalized.split(" ") };
+      foodSearchNames.set(food, searchName);
+    }
+    if (searchName.compact.includes(compactQuery)) {
+      direct.push({ food, exact: searchName.compact === compactQuery });
+    } else if (limit && searchName.compact) {
+      const distance = foodSearchDistance(compactQuery, searchName.words, limit);
+      if (distance <= limit) nearby.push({ food, distance });
+    }
+  }
+  direct.sort((first, second) => (prioritizeExact ? Number(second.exact) - Number(first.exact) : 0)
+    || compareFoods(first.food, second.food));
+  nearby.sort((first, second) => first.distance - second.distance || compareFoods(first.food, second.food));
+  return {
+    direct: direct.map(item => item.food),
+    nearby: nearby.slice(0, 8).map(item => item.food),
+  };
 }
 
 function foodRowsMarkup(foodList, manageCustomFoods = false) {
@@ -429,25 +537,30 @@ function foodRowsMarkup(foodList, manageCustomFoods = false) {
 function renderCatalogContent() {
   const content = dialog.querySelector("#catalogContent");
   if (!content) return;
-  const query = dialog.querySelector("#foodSearch")?.value.trim().toLocaleLowerCase("fa-IR") || "";
-  const foods = allFoods();
-  if (activeTab === "custom") {
-    const matches = foods.filter(food => food.custom && (!query || food.name.toLocaleLowerCase("fa-IR").includes(query)));
-    content.innerHTML = `<div class="custom-tab-add"><button class="add-custom-button" type="button" data-action="open-custom">+ ثبت غذای جدید با کالری دلخواه</button></div>${foodRowsMarkup(sortFoodsByName(matches), true)}`;
-    return;
-  }
-  if (catalogLoading && !catalogLoaded) {
+  const query = normalizeFoodSearch(dialog.querySelector("#foodSearch")?.value ?? "");
+  const custom = activeTab === "custom";
+  if (!custom && catalogLoading && !catalogLoaded) {
     content.innerHTML = `<div class="empty-catalog">در حال بارگذاری غذاها…</div>`;
     return;
   }
-  if (activeTab === "favorites") {
-    const matches = foods.filter(food => state.favorites.includes(String(food.id)) && (!query || food.name.toLocaleLowerCase("fa-IR").includes(query)));
-    content.innerHTML = foodRowsMarkup(sortFoodsByName(matches));
+  const foods = allFoods();
+  const tabFoods = custom ? foods.filter(food => food.custom)
+    : activeTab === "favorites" ? foods.filter(food => state.favorites.includes(String(food.id))) : foods;
+  const compareFoods = custom ? compareFoodUsage : compareFoodNames;
+  const addCustomMarkup = custom
+    ? `<div class="custom-tab-add"><button class="add-custom-button" type="button" data-action="open-custom">+ ثبت غذای جدید با کالری دلخواه</button></div>`
+    : "";
+  if (query) {
+    const { direct, nearby } = searchFoods(tabFoods, query, compareFoods, !custom);
+    const directMarkup = direct.length || !nearby.length ? foodRowsMarkup(direct, custom) : "";
+    const nearbyMarkup = nearby.length
+      ? `<section aria-labelledby="nearbyFoodHeading"><h3 id="nearbyFoodHeading" class="nearby-food-heading">نتایج نزدیک</h3>${foodRowsMarkup(nearby, custom)}</section>`
+      : "";
+    content.innerHTML = addCustomMarkup + directMarkup + nearbyMarkup;
     return;
   }
-  if (query) {
-    const matches = foods.filter(food => food.name.toLocaleLowerCase("fa-IR").includes(query));
-    content.innerHTML = foodRowsMarkup(sortFoodsByName(matches));
+  if (activeTab !== "all") {
+    content.innerHTML = addCustomMarkup + foodRowsMarkup(tabFoods.sort(compareFoods), custom);
     return;
   }
   if (activeCategory) {
@@ -459,7 +572,7 @@ function renderCatalogContent() {
         <span class="category-name">${escapeHtml(category?.name || "دسته‌بندی")}</span>
         <span class="category-meta">${formatNumber(matches.length)} غذا</span>
       </button>
-      ${foodRowsMarkup(sortFoodsByName(matches))}`;
+      ${foodRowsMarkup(matches.sort(compareFoodNames))}`;
     return;
   }
   content.innerHTML = categories.map(category => {
@@ -813,7 +926,7 @@ function addSelectedFood() {
       ...entryData,
       createdAt: new Date().toISOString(),
     });
-    state.usage[selectedFood.id] = (Number(state.usage[selectedFood.id]) || 0) + 1;
+    state.usage[selectedFood.id] = (storedUsageCount(state.usage, selectedFood.id) ?? 0) + 1;
   }
   persist();
   const wasEditing = Boolean(existingEntry);
@@ -989,6 +1102,7 @@ function downloadBackup() {
     todayExercises: Array.isArray(state.exerciseLogs[today]) ? state.exerciseLogs[today] : [],
     favorites: state.favorites,
     customFoods: state.customFoods,
+    customFoodUsage: customUsageCounts(state.customFoods, state.usage),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1127,7 +1241,12 @@ function restoreBackup(payload) {
     state.exerciseLogs[restoreDate] = exercises;
   }
   state.favorites = favorites;
+  const savedCounts = Object.fromEntries(customFoods.map(({ id }) => [
+    id, storedUsageCount(payload.customFoodUsage, id) ?? storedUsageCount(state.usage, id),
+  ]));
+  for (const food of state.customFoods) delete state.usage[food.id];
   state.customFoods = customFoods;
+  Object.assign(state.usage, customUsageCounts(customFoods, savedCounts, state.entries));
   state.goal = restoredGoal;
   state.proteinGoal = restoredProteinGoal;
   state.carbsGoal = restoredCarbsGoal;
@@ -1634,7 +1753,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1212-06").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1212-07").catch(() => {}));
 }
 
 applyPalette(activePalette);

@@ -7,7 +7,14 @@ server="ubuntu@185.204.168.42"
 domain="safebit.ir"
 port=9443
 site_url="https://$domain:$port"
-files=(index.html app.js styles.css icon.svg manifest.webmanifest sw.js food-catalog.json)
+files=(
+    index.html app.js styles.css icon.svg manifest.webmanifest sw.js food-catalog.json
+    fonts/iran-yekan/IRANYekanWebRegular.woff2
+    fonts/iran-yekan/IRANYekanWebMedium.woff2
+    fonts/iran-yekan/IRANYekanWebBold.woff2
+    fonts/iran-yekan/IRANYekanWebExtraBold.woff2
+    fonts/iran-yekan/LICENSE
+)
 
 for file in "${files[@]}"; do
     if [[ ! -s "$dist_dir/$file" || -L "$dist_dir/$file" ]]; then
@@ -22,7 +29,7 @@ trap 'rm -rf -- "$work_dir"' EXIT
     cd -- "$dist_dir"
     shasum -a 256 "${files[@]}"
 ) > "$work_dir/SHA256SUMS"
-tar --no-xattrs -czf "$work_dir/release.tar.gz" \
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$work_dir/release.tar.gz" \
     -C "$dist_dir" "${files[@]}" -C "$work_dir" SHA256SUMS
 
 remote_script="$(cat <<'REMOTE'
@@ -64,8 +71,8 @@ trap cleanup EXIT
 tar -xzf - --no-same-owner --no-same-permissions -C "$release"
 (cd -- "$release" && sha256sum --strict -c SHA256SUMS)
 rm -- "$release/SHA256SUMS"
-chmod 755 "$release"
-chmod 644 "$release"/*
+find "$release" -type d -exec chmod 755 {} +
+find "$release" -type f -exec chmod 644 {} +
 
 ln -s -- "$release" "$next_link"
 if [[ -L "$web_root" ]]; then
