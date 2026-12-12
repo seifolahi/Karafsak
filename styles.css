@@ -211,21 +211,26 @@ h1, h2, p { margin: 0; }
 .empty-catalog { padding: 26px 15px; color: #929a94; text-align: center; font-size: 12px; line-height: 1.8; }
 .add-custom-button { width: 100%; min-height: 42px; margin: 12px 0 4px; border: 1px solid #dcefe3; border-radius: 12px; background: #f6fcf8; color: var(--green-dark); font-size: 11px; font-weight: 650; cursor: pointer; }
 
-.portion-form { padding-top: 18px; }
+.portion-form { padding-top: 8px; }
 .quick-calorie-form { display: grid; gap: 14px; padding-top: 18px; }
 .quick-calorie-hint { padding: 11px 13px; border-radius: 12px; background: #f7faf7; color: #89928b; font-size: 10px; line-height: 1.7; }
-.selected-food { padding: 14px; border-radius: 16px; background: #f6fbf7; }
-.selected-food h3 { margin-bottom: 5px; font-size: 15px; }
-.selected-food p { color: #959d97; font-size: 10px; }
-.portion-label { display: block; margin: 20px 0 8px; color: #68716a; font-size: 11px; font-weight: 650; }
+.selected-food { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; }
+.selected-food h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.selected-food p { margin: 0; color: var(--md-on-surface-variant); font-size: 11px; }
 .portion-controls { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; }
 .stepper-button { width: 40px; height: 46px; border: 1px solid #e7ece8; border-radius: 13px; background: #fff; color: var(--green-dark); font-size: 20px; cursor: pointer; }
-.portion-input, .portion-unit, .custom-field input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #e7ece8; border-radius: 13px; background: #fff; color: #414a43; font-size: 13px; }
-.portion-unit { margin-top: 9px; }
-.portion-preview { display: flex; align-items: center; justify-content: space-between; margin: 17px 0; padding: 14px; border: 1px solid #e5f2e9; border-radius: 14px; background: #f8fcf9; }
+.portion-input, .custom-field input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #e7ece8; border-radius: 13px; background: #fff; color: #414a43; font-size: 13px; }
+.portion-units { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; margin: 6px 0; }
+.portion-units label { position: relative; }
+.portion-units input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.portion-units .food-tab { display: grid; place-items: center; padding: 4px; text-align: center; }
+.portion-units input:checked + .food-tab { background: var(--md-surface-container-low); color: var(--md-primary); font-weight: 700; }
+.portion-units input:focus-visible + .food-tab { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+:root[data-theme="dark"] .portion-units input:checked + .food-tab { background: var(--md-surface-container-high); }
+.portion-preview { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; padding: 8px 12px; border: 1px solid #e5f2e9; border-radius: 14px; background: #f8fcf9; }
 .portion-preview span { color: #7c867e; font-size: 11px; }
 .portion-preview strong { color: var(--green-dark); font-size: 17px; }
-.nutrition-preview { display: flex; justify-content: space-between; gap: 5px; margin: 12px 3px 18px; color: #99a19a; font-size: 9px; }
+.nutrition-preview { display: flex; justify-content: space-between; gap: 5px; margin: 6px 3px 8px; color: #99a19a; font-size: 9px; }
 .nutrition-preview b { color: #68726a; font-weight: 650; }
 .primary-button { width: 100%; min-height: 47px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font-size: 13px; font-weight: 750; cursor: pointer; box-shadow: 0 5px 12px rgba(69, 177, 122, .17); }
 .primary-button:hover { background: var(--green-dark); }
@@ -538,12 +543,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .sheet-title h2 { color: var(--md-on-surface); }
 .sheet-title p { color: var(--md-on-surface-muted); }
 .close-button { background: var(--md-surface-container-high); color: var(--md-on-surface-variant); }
-.search-input, .stepper-button, .portion-input, .portion-unit, .custom-field input, .custom-field .smart-select, .secondary-button {
+.search-input, .stepper-button, .portion-input, .custom-field input, .custom-field .smart-select, .secondary-button {
   border-color: var(--md-outline-variant);
   background: var(--md-surface-container);
   color: var(--md-on-surface);
 }
-.search-input:focus, .portion-input:focus, .portion-unit:focus, .custom-field input:focus, .custom-field .smart-select:focus {
+.search-input:focus, .portion-input:focus, .custom-field input:focus, .custom-field .smart-select:focus {
   border-color: var(--md-primary);
   background: var(--md-surface-container-low);
 }
@@ -558,13 +563,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .favorite-button.active { color: var(--md-carbs); }
 .custom-food-action.edit { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .custom-food-action.delete { background: var(--md-error-container); color: var(--md-on-error-container); }
-.empty-catalog, .custom-field, .portion-label, .portion-preview span, .nutrition-preview, .smart-preview-grid span, .smart-goal-preview > p, .smart-goal-note { color: var(--md-on-surface-muted); }
+.empty-catalog, .custom-field, .portion-preview span, .nutrition-preview, .smart-preview-grid span, .smart-goal-preview > p, .smart-goal-note { color: var(--md-on-surface-muted); }
 .quick-calorie-hint, .smart-goal-preview, .exercise-empty { background: var(--md-surface-container); }
 .quick-calorie-hint { color: var(--md-on-surface-muted); }
-.selected-food, .portion-preview { border-color: var(--md-outline-variant); background: var(--md-primary-container); }
+.portion-preview { border-color: var(--md-outline-variant); background: var(--md-primary-container); }
 .selected-food h3, .portion-preview strong, .nutrition-preview b, .smart-preview-grid strong { color: var(--md-on-surface); }
-.selected-food p, .portion-preview span { color: var(--md-on-primary-container); }
-.portion-label { color: var(--md-on-surface-variant); }
+.portion-preview span { color: var(--md-on-primary-container); }
 .primary-button { background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 2px 6px rgba(22, 39, 19, .22); }
 .primary-button:hover { background: var(--md-secondary); }
 .secondary-button { color: var(--md-on-surface-variant); }
@@ -591,12 +595,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 :root[data-theme="dark"] .food-row, :root[data-theme="dark"] .exercise-empty,
 :root[data-theme="dark"] .quick-calorie-hint, :root[data-theme="dark"] .smart-goal-preview { background: var(--md-surface-container); }
 :root[data-theme="dark"] .search-input, :root[data-theme="dark"] .stepper-button,
-:root[data-theme="dark"] .portion-input, :root[data-theme="dark"] .portion-unit,
+:root[data-theme="dark"] .portion-input,
 :root[data-theme="dark"] .custom-field input, :root[data-theme="dark"] .custom-field .smart-select,
 :root[data-theme="dark"] .secondary-button { background: var(--md-surface-container-high); color: var(--md-on-surface); }
-:root[data-theme="dark"] .selected-food, :root[data-theme="dark"] .portion-preview { background: var(--md-primary-container); }
-:root[data-theme="dark"] .selected-food h3, :root[data-theme="dark"] .portion-preview strong { color: var(--md-on-primary-container); }
-:root[data-theme="dark"] .selected-food p, :root[data-theme="dark"] .portion-preview span { color: var(--md-on-primary-container); }
+:root[data-theme="dark"] .portion-preview { background: var(--md-primary-container); }
+:root[data-theme="dark"] .portion-preview strong { color: var(--md-on-primary-container); }
+:root[data-theme="dark"] .portion-preview span { color: var(--md-on-primary-container); }
 :root[data-theme="dark"] .meal-card, :root[data-theme="dark"] .exercise-section { background: var(--md-surface-container-low); }
 :root[data-theme="dark"] .meal-card.snack-meal { background: var(--md-surface-container); }
 :root[data-theme="dark"] .meal-icon { background: var(--md-primary-container); }

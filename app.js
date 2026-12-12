@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
-const APP_VERSION = "۱.۶.۱۶";
+const APP_VERSION = "۱.۶.۲۲";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -363,7 +363,7 @@ function renderDashboard() {
 
 async function initializeCatalog() {
   try {
-    const response = await fetch("./food-catalog.json?v=2026-1205-07", { cache: "no-store" });
+    const response = await fetch("./food-catalog.json?v=2026-1212-01", { cache: "no-store" });
     if (!response.ok) throw new Error(`catalog ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.categories) || !Array.isArray(payload.foods)) throw new Error("invalid catalog");
@@ -724,42 +724,48 @@ function openPortion(food, existingEntry = null, existingEntryDate = selectedDat
   dialog.innerHTML = `
     <div class="sheet-content">
       <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>${existingEntry ? "ویرایش غذا" : `افزودن ${meal.title}`}</h2><p>${existingEntry ? `وعدهٔ ${meal.title}` : "مقدار مصرف را وارد کنید"}</p></div></div>
+        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Zm4 0 4-5 4 5M9 12v4m6-4v4"/></svg></span><div><h2>${existingEntry ? "ویرایش غذا" : `افزودن ${meal.title}`}</h2>${existingEntry ? `<p>وعدهٔ ${meal.title}</p>` : ""}</div></div>
         ${existingEntry ? `<button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>` : `<button class="close-button" type="button" data-action="back-to-picker" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>`}
       </div>
       <div class="portion-form">
         <div class="selected-food"><h3>${escapeHtml(food.name)}</h3><p>${formatNumber(foodCalories(food))} کالری در ۱۰۰ گرم</p></div>
-        <label class="portion-label" for="portionAmount">میزان مصرف</label>
         <div class="portion-controls">
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" data-step="10" aria-label="کم کردن">−</button>
-          <input id="portionAmount" class="portion-input" type="text" data-numeric-input value="${escapeHtml(initialAmount)}" placeholder="۰" inputmode="decimal" />
-          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" data-step="10" aria-label="زیاد کردن">+</button>
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="1" aria-label="زیاد کردن">+</button>
+          <input id="portionAmount" class="portion-input" aria-label="میزان مصرف" type="text" data-numeric-input value="${escapeHtml(initialAmount)}" inputmode="decimal" />
+          <button class="stepper-button" type="button" data-action="adjust-portion" data-delta="-1" aria-label="کم کردن">−</button>
         </div>
-        <select id="portionUnit" class="portion-unit" aria-label="واحد مصرف">
-          <option value="g" ${initialUnit === "g" ? "selected" : ""}>گرم</option>
-          ${usesItem ? `<option value="unit" ${initialUnit === "unit" ? "selected" : ""}>${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</option>` : ""}
-        </select>
+        <div class="food-tabs portion-units" role="group" aria-label="واحد مصرف">
+          <label><input type="radio" name="portionUnit" value="g" ${initialUnit === "g" ? "checked" : ""}><span class="food-tab">گرم</span></label>
+          ${usesItem ? `<label><input type="radio" name="portionUnit" value="unit" ${initialUnit === "unit" ? "checked" : ""}><span class="food-tab">${escapeHtml(food.unit)} (حدود ${formatNumber(food.gramsPerUnit || 1)} گرم)</span></label>` : ""}
+        </div>
         <div class="portion-preview"><span>کالری این مقدار</span><strong id="portionCalories">${formatNumber(foodCalories(food) * initialAmount / 100)} کالری</strong></div>
         <div class="nutrition-preview"><span>پروتئین <b id="portionProtein">${formatNumber(food.protein || 0)} گرم</b></span><span>کربوهیدرات <b id="portionCarbs">${formatNumber(food.carbs || 0)} گرم</b></span><span>چربی <b id="portionFat">${formatNumber(food.fat || 0)} گرم</b></span></div>
         <button class="primary-button" type="button" data-action="save-food-entry">${existingEntry ? "ذخیره تغییرات" : `ثبت در ${meal.title}`}</button>
       </div>
     </div>`;
   if (!dialog.open) dialog.showModal();
-  updatePortionSteps();
   updatePortionPreview();
 }
 
-function updatePortionSteps() {
-  const step = dialog.querySelector("#portionUnit")?.value === "unit" ? 1 : 10;
-  dialog.querySelectorAll('[data-action="adjust-portion"]').forEach(button => {
-    button.dataset.step = String(step);
-  });
+function portionStep() {
+  const unitMode = dialog.querySelector('input[name="portionUnit"]:checked')?.value;
+  if (unitMode === "unit") {
+    const gramsPerUnit = Number(selectedFood.gramsPerUnit) || 1;
+    if (gramsPerUnit < 10) return 5;
+    if (gramsPerUnit > 50) return 0.5;
+    return 1;
+  }
+
+  const caloriesPerGram = foodCalories(selectedFood) / 100;
+  if (caloriesPerGram > 2) return 5;
+  if (caloriesPerGram >= 1) return 10;
+  return 20;
 }
 
 function updatePortionPreview() {
   if (!selectedFood || !dialog.querySelector("#portionAmount")) return;
   const amount = Math.max(0, asNumber(dialog.querySelector("#portionAmount").value));
-  const unitMode = dialog.querySelector("#portionUnit").value;
+  const unitMode = dialog.querySelector('input[name="portionUnit"]:checked').value;
   const grams = unitMode === "unit" ? amount * (Number(selectedFood.gramsPerUnit) || 1) : amount;
   const factor = grams / 100;
   dialog.querySelector("#portionCalories").textContent = `${formatNumber(foodCalories(selectedFood) * factor)} کالری`;
@@ -776,7 +782,7 @@ function addSelectedFood() {
     dialog.querySelector("#portionAmount")?.focus();
     return;
   }
-  const unitMode = dialog.querySelector("#portionUnit")?.value || "g";
+  const unitMode = dialog.querySelector('input[name="portionUnit"]:checked')?.value || "g";
   const grams = unitMode === "unit" ? amount * (Number(selectedFood.gramsPerUnit) || 1) : amount;
   const factor = grams / 100;
   const entryDate = editingEntryId ? (editingEntryDate || selectedDate) : selectedDate;
@@ -1350,8 +1356,9 @@ document.addEventListener("click", async event => {
   if (action === "adjust-portion") {
     const input = dialog.querySelector("#portionAmount");
     if (!input) return;
-    const step = dialog.querySelector("#portionUnit")?.value === "unit" ? 1 : 10;
-    const nextAmount = Math.max(0, asNumber(input.value) + Number(target.dataset.delta) * step);
+    const step = portionStep();
+    const amount = Math.max(0, asNumber(input.value));
+    const nextAmount = Number(Math.max(0, amount + Number(target.dataset.delta) * step).toFixed(8));
     input.value = nextAmount === 0 ? "" : String(nextAmount);
     updatePortionPreview();
   }
@@ -1403,8 +1410,10 @@ document.addEventListener("input", event => {
 });
 
 document.addEventListener("change", event => {
-  if (event.target.id === "portionUnit") {
-    updatePortionSteps();
+  if (event.target.name === "portionUnit") {
+    const input = dialog.querySelector("#portionAmount");
+    if (!input) return;
+    input.value = "";
     updatePortionPreview();
   }
 });
@@ -1625,7 +1634,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1205-01").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1212-06").catch(() => {}));
 }
 
 applyPalette(activePalette);
