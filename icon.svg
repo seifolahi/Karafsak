@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="کرفسک">
-  <rect width="192" height="192" rx="48" fill="#e9f7ef"/>
-  <path d="M70 158c1-27 0-52-12-82 21 8 37 25 42 47l4 35Z" fill="#69c78b"/>
-  <path d="M91 158c0-39 2-79 7-119 13 31 17 73 15 119Z" fill="#45ad73"/>
-  <path d="M113 158c2-34 8-60 22-82-22 7-39 23-45 47l-3 35Z" fill="#329766"/>
-  <path d="M91 58C76 33 55 27 38 40c19 4 32 16 47 34Z" fill="#83d49a"/>
-  <path d="M100 49c4-26 24-39 45-32-13 17-21 31-31 52Z" fill="#59bd8a"/>
-  <path d="M80 78C56 62 33 66 23 85c23-2 40 5 61 19Z" fill="#74ce91"/>
-  <path d="M111 72c20-21 45-22 59-5-23 6-38 17-57 35Z" fill="#3fa875"/>
-  <path d="M81 148c0-29-4-53-18-76M100 146c1-30 2-59 0-90M117 148c2-26 8-49 20-72" fill="none" stroke="#e9f7ef" stroke-linecap="round" stroke-width="5" opacity=".9"/>
-  <path d="M71 158h47" fill="none" stroke="#2f8f63" stroke-linecap="round" stroke-width="8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="کرفسک">
+  <path fill="#00956a" d="M29 36C25 14 43 7 59 6c1 21-7 32-24 34 3-10 8-17 15-24-9 5-16 12-21 20Z"/>
+  <path fill="#65c860" d="M28 42C12 43 6 32 4 18c15 0 24 6 24 19-4-5-8-8-15-11 7 5 11 10 15 16Z"/>
+  <path fill="#00855b" d="M31 58C15 56 10 49 9 42c8 2 14 3 19 8 4-18 14-26 20-30-7 9-12 18-13 29 5-4 12-6 19-6-4 9-11 15-23 15Z"/>
 </svg>

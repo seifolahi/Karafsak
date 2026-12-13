@@ -89,6 +89,8 @@ def assign(food, category_names):
     if has("برگر"):
         return portion("عدد", 150)
 
+    if starts("پودر پروتئین", "پودر مکمل پروتئین", "پروتئین whey", "whey protein powder"):
+        return portion("اسکوپ", 25)
     if has("پروتئین بار", "بار پروتئین", "protein bar"):
         return portion("عدد", 45)
     if has("مخلوط زرده"):

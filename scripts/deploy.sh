@@ -8,7 +8,7 @@ domain="safebit.ir"
 port=9443
 site_url="https://$domain:$port"
 files=(
-    index.html app.js styles.css icon.svg manifest.webmanifest sw.js food-catalog.json
+    index.html app.js styles.css icon.svg app-icon.png meals.webp manifest.webmanifest sw.js food-catalog.json
     fonts/iran-yekan/IRANYekanWebRegular.woff2
     fonts/iran-yekan/IRANYekanWebMedium.woff2
     fonts/iran-yekan/IRANYekanWebBold.woff2

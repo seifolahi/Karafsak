@@ -9,13 +9,19 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f3ef",
-  "theme_color": "#f4f3ef",
+  "background_color": "#f4f8f6",
+  "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./icon.svg?v=2026-1201-42",
+      "src": "./icon.svg?v=2026-1213-18",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./app-icon.png?v=2026-1213-18",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

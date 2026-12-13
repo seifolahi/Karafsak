@@ -1,14 +1,16 @@
 "use strict";
 
-const CACHE_NAME = "karafs-food-log-shell-v75";
+const CACHE_NAME = "karafs-food-log-shell-v93";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=2026-1212-09",
-  "./app.js?v=2026-1212-07",
-  "./manifest.webmanifest?v=2026-1212-01",
-  "./icon.svg?v=2026-1212-01",
-  "./food-catalog.json?v=2026-1212-01",
+  "./styles.css?v=2026-1213-18",
+  "./app.js?v=2026-1213-18",
+  "./manifest.webmanifest?v=2026-1213-18",
+  "./icon.svg?v=2026-1213-18",
+  "./app-icon.png?v=2026-1213-18",
+  "./meals.webp?v=2026-1213-18",
+  "./food-catalog.json?v=2026-1213-12",
   "./fonts/iran-yekan/IRANYekanWebRegular.woff2",
   "./fonts/iran-yekan/IRANYekanWebMedium.woff2",
   "./fonts/iran-yekan/IRANYekanWebBold.woff2",
