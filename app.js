@@ -2,7 +2,7 @@
 
 const STORAGE_KEY = "karafs-food-log-v1";
 const LAST_BACKUP_STORAGE_KEY = "karafsak-last-backup-at";
-const APP_VERSION = "۳.۰.۰";
+const APP_VERSION = "۳.۱.۰";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -74,13 +74,14 @@ const fallbackFoods = [
 ];
 
 const meals = [
-  { id: "breakfast", title: "صبحانه", suggestion: "۴۲۸ تا ۴۷۳" },
-  { id: "snack1", title: "میان‌وعده اول", suggestion: "۲۱۴ تا ۲۳۷" },
-  { id: "lunch", title: "ناهار", suggestion: "۷۴۹ تا ۸۲۷" },
-  { id: "snack2", title: "میان‌وعده دوم", suggestion: "۲۱۴ تا ۲۳۷" },
-  { id: "dinner", title: "شام", suggestion: "۴۲۸ تا ۴۷۳" },
-  { id: "snack3", title: "میان‌وعده سوم", suggestion: "۱۰۷ تا ۱۱۹" },
+  { id: "breakfast", title: "صبحانه", calorieShare: 0.20 },
+  { id: "snack1", title: "میان‌وعده اول", calorieShare: 0.10 },
+  { id: "lunch", title: "ناهار", calorieShare: 0.35 },
+  { id: "snack2", title: "میان‌وعده دوم", calorieShare: 0.10 },
+  { id: "dinner", title: "شام", calorieShare: 0.20 },
+  { id: "snack3", title: "میان‌وعده سوم", calorieShare: 0.05 },
 ];
+const MEAL_CALORIE_TOLERANCE = 0.05;
 const MEAL_MACROS = {
   calories: { label: "کالری", unit: "کالری" },
   protein: { label: "پروتئین", unit: "گرم پروتئین" },
@@ -310,6 +311,13 @@ function exerciseCaloriesForSelectedDate() {
   return exercisesForSelectedDate().reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0);
 }
 
+function exerciseSubtitle(details) {
+  if (!details) return "";
+  const variant = exerciseActivities.get(details.activityId)?.variants.find(item => item.code === details.variantCode);
+  if (!variant) return "";
+  return `<span class="entry-amount">${formatNumber(details.minutes)} دقیقه${variant.label ? " · " + variant.label : ""}</span>`;
+}
+
 function renderExerciseSection() {
   const exercises = exercisesForSelectedDate();
   document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForSelectedDate());
@@ -319,7 +327,7 @@ function renderExerciseSection() {
       <button class="exercise-entry" type="button" data-action="edit-exercise" data-id="${escapeHtml(item.id)}" title="ویرایش فعالیت">
         <span class="visually-hidden">ویرایش فعالیت</span>
         <span class="exercise-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12h5l4-9 4 18 3-9h4"/></svg></span>
-        <strong class="exercise-entry-title">${escapeHtml(item.title)}</strong>
+        <span class="entry-copy"><strong class="exercise-entry-title">${escapeHtml(item.title)}</strong>${exerciseSubtitle(item.details)}</span>
         <span class="exercise-entry-calories">${formatNumber(item.calories)} کیلوکالری</span>
       </button>
     </div>`).join("");
@@ -398,6 +406,12 @@ function renderDashboard() {
     const mealMetric = MEAL_MACROS[activeMealMetrics[meal.id]] ? activeMealMetrics[meal.id] : "calories";
     const mealMacro = MEAL_MACROS[mealMetric];
     const mealMacroTotal = items.reduce((sum, item) => sum + (Number(item[mealMetric]) || 0), 0);
+    const mealCalorieTarget = metricGoals.calories * meal.calorieShare;
+    const minCalories = Math.round(mealCalorieTarget * (1 - MEAL_CALORIE_TOLERANCE));
+    const maxCalories = Math.round(mealCalorieTarget * (1 + MEAL_CALORIE_TOLERANCE));
+    const suggestion = minCalories === maxCalories
+      ? formatNumber(minCalories)
+      : `${formatNumber(minCalories)} تا ${formatNumber(maxCalories)}`;
     const rows = items.map(item => `
       <div class="food-entry-shell">
         <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
@@ -411,7 +425,7 @@ function renderDashboard() {
       <article class="meal-card">
         <div class="meal-head">
           <div class="meal-icon ${meal.id}" aria-hidden="true"></div>
-          <div class="meal-title"><h3>${meal.title}</h3><p>پیشنهاد <bdi>${meal.suggestion}</bdi> کالری</p></div>
+          <div class="meal-title"><h3>${meal.title}</h3><p>پیشنهاد <bdi>${suggestion}</bdi> کالری</p></div>
           <button class="meal-nutrition" type="button" data-action="cycle-meal-macro" title="تغییر شاخص وعده" data-meal="${meal.id}" data-metric="${mealMetric}" aria-label="${formatNumber(mealMacroTotal)} ${mealMacro.unit}، ${meal.title}، تغییر شاخص وعده">
             <strong>${formatNumber(mealMacroTotal)}</strong><span>${mealMacro.unit}</span>
           </button>
@@ -717,52 +731,290 @@ function removeEntryButton(item, isExercise = false) {
   </button>`;
 }
 
-function openExerciseForm(existingExercise = null) {
-  dialog.classList.remove("picker-dialog");
-  const editing = Boolean(existingExercise);
-  const dateLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate));
+function exerciseDateLabel() {
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate));
+}
+
+function openExercisePicker(existing = null, draft = {}) {
+  const activities = [...exerciseActivities.values()];
+  const popular = ["17190", "12150", "02054", "01016", "18310", "15610", "02175", "05030"];
+  dialog.classList.add("picker-dialog");
   dialog.innerHTML = `
-    <div class="sheet-content">
+    <div class="sheet-content picker-sheet">
       <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M8 8l-4 4 4 4m8-8 4 4-4 4"/></svg></span><div><h2>${editing ? "ویرایش فعالیت ورزشی" : "افزودن فعالیت ورزشی"}</h2><p>${dateLabel}</p></div></div>
-        <button id="exerciseDialogClose" class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+        <div class="sheet-title"><div><h2 tabindex="-1">انتخاب فعالیت</h2><p>${exerciseDateLabel()} · ${formatNumber(activities.length)} فعالیت</p></div></div>
+        <div class="sheet-actions">
+          <button type="button" class="quick-calorie-button" id="manualExercise">ثبت دستی</button>
+          <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
+        </div>
       </div>
-      <form id="exerciseForm" class="custom-form exercise-form" ${editing ? `data-exercise-id="${escapeHtml(existingExercise.id)}"` : ""}>
-        <label class="custom-field">عنوان فعالیت<input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required value="${escapeHtml(editing ? existingExercise.title : "پیاده‌روی")}" /></label>
-        <label class="custom-field">کالری سوزانده‌شده (کیلوکالری)
-          <div class="exercise-calorie-controls">
-            <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="1" aria-label="افزایش ۵۰ کالری">+</button>
-            <input id="exerciseCalories" class="portion-input" name="calories" type="text" data-numeric-input inputmode="numeric" required ${editing ? `value="${formatNumber(existingExercise.calories)}"` : ""} />
-            <button class="stepper-button exercise-stepper-button" type="button" data-action="adjust-exercise-calories" data-delta="-1" aria-label="کاهش ۵۰ کالری">−</button>
-          </div>
-        </label>
-        <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">${editing ? "ذخیره تغییرات" : "ثبت فعالیت"}</button></div>
-        ${removeEntryButton(existingExercise, true)}
-      </form>
+      <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="exerciseSearch" class="search-input" type="search" aria-label="جست‌وجوی فعالیت" placeholder="جست‌وجو، مثلاً شنا، دویدن یا جارو زدن" autocomplete="off">
+      </label>
+      <select id="exerciseCategory" class="smart-select" aria-label="دسته فعالیت">
+        <option value="">همه دسته‌ها</option>
+        ${Object.keys(EXERCISE_CATALOG).map(name => `<option>${name}</option>`).join("")}
+      </select>
+      <div class="catalog-content" id="exerciseList" aria-label="فهرست فعالیت‌ها"></div>
     </div>`;
+  const search = dialog.querySelector("#exerciseSearch");
+  const category = dialog.querySelector("#exerciseCategory");
+  const list = dialog.querySelector("#exerciseList");
+  const compact = text => normalizeFoodSearch(text).replaceAll(" ", "");
+  function render() {
+    const words = normalizeFoodSearch(search.value).split(" ").filter(Boolean);
+    const sections = new Map();
+    if (!words.length && !category.value) {
+      sections.set("فعالیت‌های رایج", popular.map(id => exerciseActivities.get(id)));
+    }
+    const results = [];
+    for (const activity of activities) {
+      if (category.value && activity.category !== category.value) continue;
+      if (!words.length) {
+        if (!sections.has(activity.category)) sections.set(activity.category, []);
+        sections.get(activity.category).push(activity);
+        continue;
+      }
+      const title = compact(activity.title);
+      const aliases = compact(activity.aliases);
+      const rest = words.filter(word => !title.includes(word) && !aliases.includes(word));
+      const match = rest.length
+        ? activity.variants.find(option => rest.every(word => compact(option.label).includes(word)))
+        : null;
+      if (rest.length && !match) continue;
+      const rank = title === words.join("") ? 0 : title.startsWith(words[0]) ? 1 : 2;
+      results.push({ ...activity, match, rank });
+    }
+    if (results.length) {
+      sections.set(`نتایج جست‌وجو (${formatNumber(results.length)})`, results.sort((a, b) => a.rank - b.rank));
+    }
+    list.innerHTML = [...sections].map(([heading, items]) => `
+      <h3 class="nearby-food-heading">${heading}</h3>
+      ${items.map(({ id, title, variants, match }) => `
+        <button type="button" class="category-row" data-activity="${id}" data-variant="${match?.code || id}">
+          <span class="category-name">${title}${match ? `<small>${match.label}</small>` : ""}</span>
+          <span class="category-meta">${variants.length > 1 ? formatNumber(variants.length) + " حالت" : ""}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>`).join("")}`).join("") ||
+      '<p class="empty-catalog">فعالیتی پیدا نشد. دسته یا عبارت را تغییر دهید یا از «ثبت دستی» استفاده کنید.</p>';
+    list.scrollTop = 0;
+  }
+  search.value = draft.query || "";
+  category.value = draft.category || "";
+  search.addEventListener("input", render);
+  category.addEventListener("change", render);
+  list.addEventListener("click", event => {
+    const row = event.target.closest("[data-activity]");
+    if (!row) return;
+    openExerciseForm(existing, {
+      ...(draft.activityId ? draft : {}), activityId: row.dataset.activity, variantCode: row.dataset.variant,
+      query: search.value, category: category.value, scroll: list.scrollTop,
+    });
+  });
+  dialog.querySelector("#manualExercise").onclick = () => openExerciseForm(existing, {
+    title: search.value.trim() || draft.title, calories: draft.calories ?? existing?.calories,
+  });
+  render();
   showAppDialog();
-  dialog.querySelector("#exerciseDialogClose")?.focus({ preventScroll: true });
+  dialog.querySelector("h2").focus();
+  list.scrollTop = draft.scroll || 0;
+}
+
+function openExerciseForm(existing = null, draft = null) {
+  const values = draft || restoreExerciseDetails(existing?.details) || {};
+  const activity = exerciseActivities.get(values.activityId);
+  const profile = Object.hasOwn(values, "profile") ? values.profile : exerciseProfile(state.profile);
+  const weight = values.weight ?? state.profile?.weight ?? "";
+  const title = activity?.title || values.title || existing?.title || "";
+  const editing = Boolean(existing);
+  const profileText = profile
+    ? `${profile.sex === "male" ? "مرد" : "زن"}، ${formatNumber(profile.age)} سال، ${formatNumber(profile.height)} سانتی‌متر`
+    : "با وزن به‌تنهایی هم می‌توانید تخمین بزنید.";
+  showSheetStep(editing ? "ویرایش فعالیت" : "ثبت فعالیت", exerciseDateLabel(), `
+    <form id="exerciseForm" class="custom-form exercise-form">
+      <div class="exercise-choice">
+        <h3>${activity ? escapeHtml(title) : "ثبت دستی"}</h3>
+        <button type="button" id="changeExercise" class="goal-profile-link">${activity ? "تغییر فعالیت" : "انتخاب از فهرست"}</button>
+      </div>
+      ${activity ? `
+        ${activity.variants.length > 1 ? `<label class="custom-field">نوع یا شدت فعالیت
+          <select class="smart-select" name="variantCode">
+            ${activity.variants.map(({code, label}) => `<option value="${code}" ${code === values.variantCode ? "selected" : ""}>${label}</option>`).join("")}
+          </select>
+        </label>` : ""}
+        <div class="smart-fields-grid">
+          <label class="custom-field">مدت (دقیقه)
+            <input name="minutes" type="text" inputmode="numeric" data-numeric-input required value="${escapeHtml(values.minutes ?? 30)}">
+          </label>
+          <label class="custom-field">وزن (کیلوگرم)
+            <input name="weight" type="text" inputmode="decimal" data-numeric-input required placeholder="وزن شما" value="${escapeHtml(weight)}">
+          </label>
+        </div>
+        <div class="exercise-person">
+          <span class="smart-goal-note">${profileText}</span>
+          <button class="goal-profile-link" type="button" id="exerciseProfile">${state.profile ? "مشخصات من" : "تکمیل مشخصات"}</button>
+        </div>
+        <div class="exercise-estimate" aria-live="polite">
+          <div class="exercise-choice"><span>کالری فعال تخمینی</span><strong id="exerciseEstimate"></strong></div>
+          <p id="estimateNote"></p>
+          <button class="goal-profile-link" id="useEstimate" type="button" hidden>استفاده از تخمین</button>
+        </div>` : `
+        <label class="custom-field">عنوان فعالیت
+          <input name="title" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً پیاده‌روی" required value="${escapeHtml(title.slice(0, 80))}">
+        </label>`}
+      <div class="custom-field">
+        <label for="exerciseCalories">کالری برای ثبت (کیلوکالری)</label>
+        <div class="exercise-calorie-controls">
+          <button class="stepper-button" type="button" data-delta="1" aria-label="افزایش ۵۰ کالری">+</button>
+          <input id="exerciseCalories" class="portion-input" name="calories" type="text" data-numeric-input inputmode="numeric" required>
+          <button class="stepper-button" type="button" data-delta="-1" aria-label="کاهش ۵۰ کالری">−</button>
+        </div>
+      </div>
+      <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">${editing ? "ذخیره تغییرات" : "ثبت فعالیت"}</button></div>
+      ${removeEntryButton(existing, true)}
+    </form>`);
+  const form = dialog.querySelector("#exerciseForm");
+  const fields = form.elements;
+  const calories = fields.calories;
+  const number = input => {
+    const text = normalizeDigits(input.value, true).trim();
+    return /^\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN;
+  };
+  const getDraft = () => ({
+    query: values.query, category: values.category, scroll: values.scroll,
+    activityId: activity.id, variantCode: fields.variantCode?.value || activity.id,
+    profile, minutes: fields.minutes.value, weight: fields.weight.value,
+  });
+  const details = () => exerciseEstimate(activity.id, fields.variantCode?.value || activity.id,
+    number(fields.minutes), number(fields.weight), profile);
+
+  function preview(recalculate) {
+    if (!activity) return;
+    const result = details();
+    const estimate = result?.estimate;
+    if (recalculate) calories.value = estimate || "";
+    form.querySelector("#exerciseEstimate").textContent = result ? `${formatNumber(estimate)} کیلوکالری` : "—";
+    const note = form.querySelector("#estimateNote");
+    if (!result) {
+      note.textContent = !(number(fields.weight) >= 30 && number(fields.weight) <= 300)
+        ? "وزن را بین ۳۰ تا ۳۰۰ کیلوگرم وارد کنید."
+        : "مدت را به دقیقهٔ کامل، بین ۱ تا ۱۴۴۰ وارد کنید.";
+    } else {
+      const seniorMet = activity.variants.find(item => item.code === result.variantCode).seniorMet;
+      note.textContent = (estimate
+        ? "مصرف انرژی در حالت استراحت کسر شده است."
+        : "تخمین کمتر از یک کیلوکالری است. مدت یا کالری ثبت را بررسی کنید.") +
+        (profile?.age >= 60 && !seniorMet ? " برای این فعالیت از مقدار عمومی ۱۹ تا ۵۹ سال استفاده شده است." : "");
+    }
+    form.querySelector("#useEstimate").hidden = !estimate || number(calories) === estimate;
+  }
+
+  form.querySelector("#changeExercise").onclick = () => openExercisePicker(existing, activity ? getDraft() : {
+    title: fields.title.value, calories: calories.value,
+  });
+  if (activity) {
+    form.querySelector("#exerciseProfile").onclick = () => {
+      const current = getDraft();
+      openProfile(false, updated => openExerciseForm(existing, updated
+        ? { ...current, profile: exerciseProfile(updated), weight: updated.weight }
+        : { ...current, calories: calories.value }), current.weight);
+    };
+    form.querySelector("#useEstimate").onclick = () => preview(true);
+    form.addEventListener("input", event => preview(event.target !== calories));
+    fields.variantCode?.addEventListener("change", () => preview(true));
+  }
+  for (const button of form.querySelectorAll("[data-delta]")) {
+    button.onclick = () => {
+      calories.value = Math.max(0, Math.min(99999, asNumber(calories.value) + Number(button.dataset.delta) * 50)) || "";
+      preview(false);
+    };
+  }
+  calories.value = draft ? (draft.calories ?? "") : (existing?.calories ?? "");
+  preview(draft != null && !Object.hasOwn(draft, "calories"));
+  form.onsubmit = event => {
+    event.preventDefault();
+    const name = activity?.title ?? fields.title.value.trim();
+    const amount = Math.round(number(calories));
+    const calculation = activity ? details() : null;
+    if (activity && !calculation) return showToast(form.querySelector("#estimateNote").textContent);
+    if (!name || !(amount > 0 && amount <= 99999)) return showToast("عنوان و کالری بین ۱ تا ۹۹٬۹۹۹ را وارد کنید.");
+    const now = new Date().toISOString();
+    const entry = {
+      ...(existing ? { ...existing, updatedAt: now } : {
+        id: `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: now,
+      }),
+      title: name.slice(0, 80), calories: amount, details: calculation,
+    };
+    const previous = exercisesForSelectedDate();
+    state.exerciseLogs[selectedDate] = existing
+      ? previous.map(item => item === existing ? entry : item)
+      : [...previous, entry];
+    if (!persist()) {
+      state.exerciseLogs[selectedDate] = previous;
+      return;
+    }
+    dialog.close();
+    renderDashboard();
+    showToast(editing ? "فعالیت ویرایش شد." : "فعالیت ثبت شد.");
+  };
 }
 
 function openGoalSettings() {
-  dialog.classList.remove("picker-dialog");
-  dialog.innerHTML = `
-    <div class="sheet-content">
-      <div class="sheet-header">
-        <div class="sheet-title"><span class="sheet-basket"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l9-9 3 3-9 9-4 1 1-4Z"/></svg></span><div><h2>هدف‌های روزانه</h2><p>هدف کالری و درشت‌مغذی‌ها را تنظیم کنید</p></div></div>
-        <button class="close-button" type="button" data-action="close-dialog" aria-label="بستن">×</button>
-      </div>
+  showSheetStep("تنظیم هدف", "هدف کالری و درشت‌مغذی‌های روزانه", `
+    <div class="goal-profile-note">
+      <p class="smart-goal-note" id="goalProfileDescription">${state.profile
+        ? "پیشنهاد خودکار کالری بر اساس مشخصات بدنی و سطح فعالیت شماست. اگر وزن یا فعالیتتان تغییر کرده، مشخصاتتان را به‌روز کنید."
+        : "برای دریافت پیشنهاد خودکار کالری، مشخصات بدنی و سطح فعالیتتان را وارد کنید."}</p>
+      <button class="goal-profile-link" type="button" data-action="open-profile" data-return-to-goals aria-describedby="goalProfileDescription">${state.profile ? "ویرایش مشخصات" : "تکمیل مشخصات"}</button>
+    </div>
+    <div class="food-tabs goal-tabs" role="tablist" aria-label="روش تنظیم هدف">
+      <button id="automaticGoalTab" class="food-tab active" type="button" role="tab" aria-selected="true" aria-controls="automaticGoalPanel" data-action="switch-goal-tab">تنظیم خودکار</button>
+      <button id="manualGoalTab" class="food-tab" type="button" role="tab" aria-selected="false" aria-controls="manualGoalPanel" data-action="switch-goal-tab" tabindex="-1">تنظیم دستی</button>
+    </div>
+    <section id="automaticGoalPanel" role="tabpanel" aria-labelledby="automaticGoalTab">
+      ${state.profile ? automaticGoalForm() : ""}
+    </section>
+    <section id="manualGoalPanel" role="tabpanel" aria-labelledby="manualGoalTab" hidden>
       <form id="dailyGoalForm" class="custom-form">
         <label class="custom-field">هدف روزانه (کیلوکالری)<input name="goal" type="text" data-numeric-input required inputmode="numeric" value="${escapeHtml(state.goal)}" /></label>
-        <label class="custom-field">هدف پروتئین روزانه (گرم)<input name="proteinGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.proteinGoal)}" /></label>
-        <label class="custom-field">هدف کربوهیدرات روزانه (گرم)<input name="carbsGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.carbsGoal)}" /></label>
-        <label class="custom-field">هدف چربی روزانه (گرم)<input name="fatGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.fatGoal)}" /></label>
-        <div class="quick-calorie-hint">در دفتر روزانه با انتخاب هر درشت‌مغذی می‌توانید مقدار باقی‌مانده را ببینید.</div>
+        <div class="custom-macros">
+          <label class="custom-field">پروتئین (گرم)<input name="proteinGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.proteinGoal)}" /></label>
+          <label class="custom-field">کربوهیدرات (گرم)<input name="carbsGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.carbsGoal)}" /></label>
+          <label class="custom-field">چربی (گرم)<input name="fatGoal" type="text" data-numeric-input required inputmode="decimal" value="${escapeHtml(state.fatGoal)}" /></label>
+        </div>
+        <p class="smart-goal-note">با تغییر کالری، مقدار پیشنهادی ماکروها محاسبه می‌شود. می‌توانید مقدار هرکدام را تغییر دهید.</p>
         <div class="custom-form-actions"><button class="secondary-button" type="button" data-action="close-dialog">انصراف</button><button class="primary-button" type="submit">ذخیره هدف</button></div>
       </form>
-    </div>`;
-  showAppDialog();
-  dialog.querySelector('input[name="goal"]')?.focus();
+    </section>`);
+}
+
+function parseManualCalorieGoal(value) {
+  const calories = asNumber(value);
+  return calories > 0 ? Math.max(1, Math.min(99999, Math.round(calories))) : 0;
+}
+
+function roundMacroGoal(grams) {
+  return Math.round(Math.min(9999, Math.max(1, grams)) * 10) / 10;
+}
+
+function suggestedMacroGoals(calories) {
+  return {
+    proteinGoal: roundMacroGoal(calories * 0.20 / 4),
+    carbsGoal: roundMacroGoal(calories * 0.50 / 4),
+    fatGoal: roundMacroGoal(calories * 0.30 / 9),
+  };
+}
+
+function saveDailyGoals(nextGoals) {
+  const previous = Object.fromEntries(Object.keys(nextGoals).map(key => [key, state[key]]));
+  Object.assign(state, nextGoals);
+  if (!persist()) {
+    Object.assign(state, previous);
+    return;
+  }
+  dialog.close();
+  renderDashboard();
+  showToast("هدف‌های روزانه ذخیره شدند.");
 }
 
 function readProfile(values) {
@@ -816,8 +1068,8 @@ function showSheetStep(title, description, content, headerControls = "") {
   dialog.querySelector("h2").focus();
 }
 
-function openProfile() {
-  const profile = state.profile ?? {};
+function openProfile(returnToGoals = false, returnToExercise = null, initialWeight = "") {
+  const profile = state.profile ?? { weight: initialWeight };
   const field = (name, label, inputmode, required = true) => `
     <label class="custom-field">${label}
       <input name="${name}" type="text" data-numeric-input inputmode="${inputmode}" ${required ? "required" : ""} value="${escapeHtml(profile[name])}" />
@@ -830,7 +1082,7 @@ function openProfile() {
       </select>
     </label>`;
 
-  showSheetStep("مشخصات من", "برای برآورد کالری روزانه", `
+  showSheetStep("مشخصات من", "برای برآورد کالری روزانه و فعالیت‌ها", `
     <form id="profileForm" class="custom-form">
       <div class="smart-fields-grid">
         ${field("age", "سن (سال)", "numeric")}
@@ -842,17 +1094,34 @@ function openProfile() {
       ${field("bodyFat", "درصد چربی بدن (اختیاری)", "decimal", false)}
       <p class="smart-goal-note">اگر درصد چربی بدنتان را نمی‌دانید، این فیلد را خالی بگذارید.</p>
       <div class="custom-form-actions">
-        <button class="secondary-button" type="submit" value="save">ذخیره</button>
-        <button class="primary-button" type="submit" value="continue">ذخیره و دیدن پیشنهادها</button>
+        ${returnToExercise ? '<button class="secondary-button" type="button" id="backToExercise">بازگشت به فعالیت</button>'
+          : '<button class="secondary-button" type="button" data-action="open-goal-settings">تنظیم هدف</button>'}
+        <button class="primary-button" type="submit">ذخیره</button>
       </div>
     </form>`);
+  if (returnToExercise) dialog.querySelector("#backToExercise").onclick = () => returnToExercise(null);
+  dialog.querySelector("#profileForm").onsubmit = event => {
+    event.preventDefault();
+    const updated = readProfile(new FormData(event.target));
+    if (updated.error) return showToast(updated.error);
+    const previousProfile = state.profile;
+    state.profile = updated;
+    if (!persist()) {
+      state.profile = previousProfile;
+      return;
+    }
+    if (returnToGoals) openGoalSettings();
+    if (returnToExercise) return returnToExercise(updated);
+    showToast("مشخصات ذخیره شد.");
+  };
 }
 
-function openCalorieSuggestions() {
+function automaticGoalForm() {
   const profile = state.profile;
   const formula = profile.bodyFat === null ? "میفلین–سن ژئور" : "کانینگهام (بر اساس تودهٔ بدون چربی)";
-  showSheetStep("پیشنهادهای کالری", "پیشنهادها شامل برآورد کالری ورزش‌اند.", `
+  return `
     <form id="calorieSuggestionForm" class="custom-form">
+      <p class="smart-goal-note">پیشنهادها شامل برآورد کالری ورزش‌اند.</p>
       ${calorieSuggestions(profile).map(({ id, label, calories, deficit }) => `
         <label class="calorie-option">
           <input type="radio" name="diet" value="${id}" required ${calories < 1000 ? "disabled" : ""} ${state.diet === id ? "checked" : ""} />
@@ -863,11 +1132,8 @@ function openCalorieSuggestions() {
             : `کاهش تقریبی در ۳۰ روز: ${formatNumber(Math.round(deficit * 30 / CALORIES_PER_KG * 10) / 10)} کیلوگرم`}</small>` : ""}
         </label>`).join("")}
       <p class="smart-goal-note">روش برآورد: ${formula}. کاهش وزن واقعی ممکن است با برآورد فرق کند.</p>
-      <div class="custom-form-actions">
-        <button class="secondary-button" type="button" data-action="open-profile">بازگشت</button>
-        <button class="primary-button" type="submit">انتخاب هدف کالری</button>
-      </div>
-    </form>`);
+      <button class="primary-button" type="submit">انتخاب هدف کالری</button>
+    </form>`;
 }
 
 function lastFoodPortion(foodId, endDate) {
@@ -1539,6 +1805,7 @@ function restoreBackup(payload) {
   const sanitizeExercises = items => items.map((item, index) => {
     if (!item || typeof item !== "object" || !String(item.title || "").trim() || !Number.isFinite(Number(item.calories)) || Number(item.calories) <= 0) return null;
     return {
+      details: restoreExerciseDetails(item.details),
       id: String(item.id || `restored-exercise-${Date.now()}-${index}`),
       title: String(item.title).trim().slice(0, 80),
       calories: Math.min(99999, Math.round(asNumber(item.calories))),
@@ -1742,9 +2009,18 @@ document.addEventListener("click", async event => {
     setDrawerOpen(false);
     openGoalSettings();
   }
+  if (action === "switch-goal-tab") {
+    target.closest('[role="tablist"]').querySelectorAll('[role="tab"]').forEach(tab => {
+      const selected = tab === target;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    });
+  }
   if (action === "open-profile") {
     setDrawerOpen(false);
-    openProfile();
+    openProfile(target.hasAttribute("data-return-to-goals"));
   }
   if (action === "open-calorie-report") {
     setDrawerOpen(false);
@@ -1755,7 +2031,7 @@ document.addEventListener("click", async event => {
   if (action === "delete-all-data") clearAllData();
   if (action === "share-app") shareApp();
   if (action === "add-food") openPicker(target.dataset.meal);
-  if (action === "add-exercise") openExerciseForm();
+  if (action === "add-exercise") openExercisePicker();
   if (action === "edit-custom-food") {
     const food = state.customFoods.find(item => String(item.id) === String(target.dataset.id));
     if (food) openCustomFoodForm(food);
@@ -1839,12 +2115,6 @@ document.addEventListener("click", async event => {
     input.value = nextAmount === 0 ? "" : String(nextAmount);
     updatePortionPreview();
   }
-  if (action === "adjust-exercise-calories") {
-    const input = dialog.querySelector("#exerciseCalories");
-    if (!input) return;
-    const nextCalories = Math.max(0, Math.min(99999, asNumber(input.value) + Number(target.dataset.delta) * 50));
-    input.value = nextCalories === 0 ? "" : String(nextCalories);
-  }
   if (action === "save-food-entry") addSelectedFood();
 });
 
@@ -1870,7 +2140,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && drawer && !drawer.hidden) setDrawerOpen(false);
   if (event.target.matches?.(".food-tab[role=tab]") && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
     event.preventDefault();
-    const tabs = Array.from(dialog.querySelectorAll(".food-tab[role=tab]"));
+    const tabs = Array.from(event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
     const step = event.key === "ArrowRight" ? -1 : 1;
     const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
       : (tabs.indexOf(event.target) + step + tabs.length) % tabs.length;
@@ -1882,6 +2152,14 @@ document.addEventListener("keydown", event => {
 document.addEventListener("input", event => {
   normalizeInputValue(event.target);
   if (event.target.name === "amount" && event.target.form?.id === "editFoodForm") updateEditEntryNutrition();
+  if (event.target.name === "goal" && event.target.form?.id === "dailyGoalForm") {
+    const calories = parseManualCalorieGoal(event.target.value);
+    if (calories) {
+      for (const [name, grams] of Object.entries(suggestedMacroGoals(calories))) {
+        event.target.form.elements.namedItem(name).value = String(grams);
+      }
+    }
+  }
   if (event.target.id === "foodSearch") {
     renderCatalogContent();
   }
@@ -1927,35 +2205,19 @@ document.addEventListener("submit", event => {
   if (event.target.id === "dailyGoalForm") {
     event.preventDefault();
     const form = new FormData(event.target);
-    state.goal = Math.max(1, Math.min(99999, Math.round(asNumber(form.get("goal"), DEFAULT_GOAL))));
-    state.diet = null;
-    state.proteinGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("proteinGoal"), DEFAULT_PROTEIN_GOAL))) * 10) / 10;
-    state.carbsGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("carbsGoal"), DEFAULT_CARBS_GOAL))) * 10) / 10;
-    state.fatGoal = Math.round(Math.min(9999, Math.max(1, asNumber(form.get("fatGoal"), DEFAULT_FAT_GOAL))) * 10) / 10;
-    persist();
-    dialog.close();
-    renderDashboard();
-    showToast("هدف‌های روزانه ذخیره شدند.");
-    return;
-  }
-  if (event.target.id === "profileForm") {
-    event.preventDefault();
-    const profile = readProfile(new FormData(event.target));
-    if (profile.error) {
-      showToast(profile.error);
+    const goal = parseManualCalorieGoal(form.get("goal"));
+    if (!goal) {
+      showToast("هدف کالری روزانه را وارد کنید.");
       return;
     }
-    const previousProfile = state.profile;
-    state.profile = profile;
-    if (!persist()) {
-      state.profile = previousProfile;
-      return;
-    }
-    if (event.submitter?.value === "save") {
-      showToast("مشخصات ذخیره شد.");
-    } else {
-      openCalorieSuggestions();
-    }
+    saveDailyGoals({
+      goal,
+      diet: null,
+      goalExcludesExercise: false,
+      proteinGoal: roundMacroGoal(asNumber(form.get("proteinGoal"), DEFAULT_PROTEIN_GOAL)),
+      carbsGoal: roundMacroGoal(asNumber(form.get("carbsGoal"), DEFAULT_CARBS_GOAL)),
+      fatGoal: roundMacroGoal(asNumber(form.get("fatGoal"), DEFAULT_FAT_GOAL)),
+    });
     return;
   }
   if (event.target.id === "calorieSuggestionForm") {
@@ -1963,17 +2225,7 @@ document.addEventListener("submit", event => {
     const choice = new FormData(event.target).get("diet");
     const result = calorieSuggestions(state.profile).find(option => option.id === choice);
     if (!result || result.calories < 1000) return;
-    const { goal, diet, goalExcludesExercise } = state;
-    state.goal = result.calories;
-    state.diet = result.id;
-    state.goalExcludesExercise = false;
-    if (!persist()) {
-      Object.assign(state, { goal, diet, goalExcludesExercise });
-      return;
-    }
-    dialog.close();
-    renderDashboard();
-    showToast("هدف کالری روزانه ذخیره شد.");
+    saveDailyGoals({ goal: result.calories, diet: result.id, goalExcludesExercise: false });
     return;
   }
   if (event.target.id === "quickCalorieForm") {
@@ -2001,40 +2253,6 @@ document.addEventListener("submit", event => {
     dialog.close();
     renderDashboard();
     showToast("کالری به وعده اضافه شد.");
-    return;
-  }
-  if (event.target.id === "exerciseForm") {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    const title = String(form.get("title") || "").trim();
-    const calories = Math.min(99999, Math.round(asNumber(form.get("calories"))));
-    if (!title || calories <= 0) {
-      showToast("عنوان و کالری سوزانده‌شده را وارد کنید.");
-      return;
-    }
-    const exerciseId = event.target.dataset.exerciseId;
-    if (exerciseId) {
-      const exercise = exercisesForSelectedDate().find(item => String(item.id) === String(exerciseId));
-      if (!exercise) {
-        showToast("فعالیت ورزشی پیدا نشد.");
-        return;
-      }
-      exercise.title = title.slice(0, 80);
-      exercise.calories = calories;
-      exercise.updatedAt = new Date().toISOString();
-    } else {
-      if (!state.exerciseLogs[selectedDate]) state.exerciseLogs[selectedDate] = [];
-      state.exerciseLogs[selectedDate].push({
-        id: `exercise-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        title: title.slice(0, 80),
-        calories,
-        createdAt: new Date().toISOString(),
-      });
-    }
-    persist();
-    dialog.close();
-    renderDashboard();
-    showToast(exerciseId ? "فعالیت ورزشی ویرایش شد." : "فعالیت ورزشی ثبت شد.");
     return;
   }
   if (event.target.id !== "customFoodForm") return;
@@ -2143,7 +2361,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1213-18").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1214-05").catch(() => {}));
 }
 
 applyPalette(activePalette);

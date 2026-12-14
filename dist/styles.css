@@ -157,6 +157,9 @@ svg:not(.botanical, .gauge, .flame) {
   margin-inline: auto;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   padding-top: env(safe-area-inset-top);
@@ -198,7 +201,7 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
   grid-template-areas: "overview meals" "exercise meals";
-  scroll-margin-top: 100px;
+  scroll-margin-top: calc(100px + env(safe-area-inset-top));
   grid-template-rows: auto 1fr;
   gap: 18px 30px;
   padding-top: 32px;
@@ -634,6 +637,9 @@ main {
 }
 input::placeholder { color: var(--muted); opacity: 1; font-size: 13px; }
 .food-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 14px 0; padding: 4px; border-radius: 15px; background: var(--soft); }
+.goal-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.goal-profile-note { margin-top: 12px; }
+.goal-profile-link { min-height: 36px; color: var(--primary); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .food-tab { min-height: 40px; border-radius: 12px; color: var(--muted); font-size: 13px; cursor: pointer; }
 .food-tab.active, .portion-units input:checked + .food-tab {
   color: var(--primary);
@@ -724,7 +730,6 @@ input::placeholder { color: var(--muted); opacity: 1; font-size: 13px; }
   .custom-field { font-size: 12px; }
   .custom-food-action { padding: 0 6px; font-size: 11px; }
   .custom-form { gap: 13px; }
-  #profileForm .custom-form-actions { grid-template-columns: 1fr 1.6fr; }
   .custom-form :is(.primary-button, .secondary-button) { padding-inline: 6px; font-size: 13px; }
   .app-drawer { padding-inline: 14px; }
   .food-row { gap: 6px; padding-inline: 10px; }
@@ -972,4 +977,23 @@ html.dialog-scroll-lock body {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+/* Activity selection and calorie estimate */
+#exerciseCategory { flex: none; margin-block: 12px; font-size: 14px; }
+#exerciseList .category-row { padding-block: 10px; }
+#exerciseList .category-name small { display: block; margin-top: 4px; color: var(--muted); font-weight: 400; }
+#exerciseList svg { width: 17px; height: 17px; flex: none; color: var(--primary); }
+.exercise-form { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+.exercise-choice, .exercise-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.exercise-choice h3 { font-size: 16px; }
+.exercise-form .goal-profile-link { flex: none; }
+.exercise-form .smart-select { text-overflow: ellipsis; }
+.exercise-person { margin-block: -5px; }
+.exercise-estimate { border-radius: 15px; padding: 12px 14px; background: var(--tint); font-size: 13px; }
+.exercise-estimate .exercise-choice { flex-wrap: wrap; gap: 4px; }
+.exercise-estimate strong { color: var(--primary); font-size: 17px; }
+.exercise-estimate p { font-size: 12px; line-height: 1.8; margin-top: 4px; }
+@media (max-height: 490px) {
+  #exerciseCategory { height: 36px; margin-block: 6px; }
 }

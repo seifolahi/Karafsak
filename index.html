@@ -11,7 +11,7 @@
     <link rel="icon" href="./icon.svg?v=2026-1213-18" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./app-icon.png?v=2026-1213-18" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1213-18" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1214-05" />
   </head>
   <body>
     <div class="app-shell">
@@ -29,7 +29,7 @@
             </button>
             <button type="button" data-action="open-goal-settings">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-              هدف‌ها
+              تنظیم هدف
             </button>
           </nav>
           <div class="topbar-actions">
@@ -173,6 +173,19 @@
         <span class="brand"><img src="./icon.svg?v=2026-1213-18" width="40" height="40" alt="" />کرفسک</span>
         <button class="close-button" type="button" data-action="close-drawer" aria-label="بستن منو">×</button>
       </div>
+      <section class="drawer-section" aria-labelledby="drawerGoalsTitle">
+        <h3 class="drawer-section-title" id="drawerGoalsTitle">هدف‌ها</h3>
+        <div class="drawer-actions">
+          <button class="drawer-action" type="button" data-action="open-profile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-7.2a6 6 0 1 1 6 0c-.75.55-1 1.2-1 2.2h-4c0-1-.25-1.65-1-2.2Z"/><path d="m19 3 .6 1.8 1.9.7-1.9.7L19 8l-.6-1.8-1.9-.7 1.9-.7L19 3Z"/></svg>
+            <span class="drawer-action-copy"><strong>مشخصات من</strong><small>ثبت مشخصات برای برآورد کالری روزانه</small></span>
+          </button>
+          <button class="drawer-action" type="button" data-action="open-goal-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+            <span class="drawer-action-copy"><strong>تنظیم هدف</strong><small>تنظیم خودکار و دستی هدف روزانه</small></span>
+          </button>
+        </div>
+      </section>
       <section class="drawer-section theme-section" aria-labelledby="drawerAppearanceTitle">
         <h3 class="drawer-section-title" id="drawerAppearanceTitle">ظاهر برنامه</h3>
         <div class="drawer-actions">
@@ -193,19 +206,6 @@
           <button class="drawer-action" type="button" data-action="share-app">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
             <span class="drawer-action-copy"><strong>اشتراک‌گذاری کرفسک</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
-          </button>
-        </div>
-      </section>
-      <section class="drawer-section" aria-labelledby="drawerGoalsTitle">
-        <h3 class="drawer-section-title" id="drawerGoalsTitle">هدف‌ها</h3>
-        <div class="drawer-actions">
-          <button class="drawer-action" type="button" data-action="open-profile">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-7.2a6 6 0 1 1 6 0c-.75.55-1 1.2-1 2.2h-4c0-1-.25-1.65-1-2.2Z"/><path d="m19 3 .6 1.8 1.9.7-1.9.7L19 8l-.6-1.8-1.9-.7 1.9-.7L19 3Z"/></svg>
-            <span class="drawer-action-copy"><strong>مشخصات من</strong><small>ثبت مشخصات و انتخاب هدف کالری</small></span>
-          </button>
-          <button class="drawer-action" type="button" data-action="open-goal-settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l9-9 3 3-9 9-4 1 1-4Z"/></svg>
-            <span class="drawer-action-copy"><strong>تنظیم هدف دستی</strong><small>ویرایش مستقیم هدف‌های روزانه</small></span>
           </button>
         </div>
       </section>
@@ -238,6 +238,7 @@
     </aside>
 
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
-    <script src="./app.js?v=2026-1213-18" defer></script>
+    <script src="./exercise-catalog.js?v=2026-1214-05" defer></script>
+    <script src="./app.js?v=2026-1214-05" defer></script>
   </body>
 </html>
