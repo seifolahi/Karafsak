@@ -2,59 +2,30 @@
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-title" content="کرفسک" />
-    <meta name="description" content="کرفسک؛ ثبت وعده‌های غذایی و پیگیری کالری و درشت‌مغذی‌های روزانه." />
+    <meta name="description" content="کرفسک؛ دستیار صوتی تغذیه، ثبت غذا و پیگیری کالری و درشت‌مغذی‌های روزانه." />
     <script>try { const palettes = ["lavender", "sunrise", "berry", "rose", "forest", "sage"]; const savedTheme = localStorage.getItem("karafsak-theme") ?? localStorage.getItem("seh-lari-theme"); if (savedTheme && !localStorage.getItem("karafsak-theme")) localStorage.setItem("karafsak-theme", savedTheme); document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light"; const savedPalette = localStorage.getItem("karafsak-palette"); document.documentElement.dataset.palette = palettes.includes(savedPalette) ? savedPalette : "sage"; } catch (_) { document.documentElement.dataset.palette = "sage"; }</script>
-    <link rel="manifest" href="./manifest.webmanifest?v=2026-1213-18" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2026-1215-09" />
     <link rel="icon" href="./icon.svg?v=2026-1213-18" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./app-icon.png?v=2026-1213-18" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1214-05" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1215-09" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div class="topbar-inner">
           <h1 class="brand"><img src="./icon.svg?v=2026-1213-18" width="44" height="44" alt="" />کرفسک</h1>
-          <nav class="navigation" aria-label="بخش‌های برنامه">
-            <a href="#diary" aria-current="page">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h3"/></svg>
-              دفتر روزانه
-            </a>
-            <button type="button" class="report-button" data-action="open-calorie-report" aria-label="گزارش‌ها">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 16v-3m4 3V8m4 8v-6"/></svg>
-              <span>گزارش‌ها</span>
-            </button>
-            <button type="button" data-action="open-goal-settings">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-              تنظیم هدف
-            </button>
-          </nav>
-          <div class="topbar-actions">
-            <button id="installButton" class="icon-button" type="button" hidden aria-label="نصب برنامه" title="نصب برنامه">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
-            </button>
-            <button class="icon-button mode-button" type="button" aria-label="حالت تیره" data-action="toggle-theme">
-              <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3a9 9 0 1 0 9.9 10Z"/></svg>
-              <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M5 5l1.5 1.5m11 11L19 19M2 12h2m16 0h2M5 19l1.5-1.5m11-11L19 5"/></svg>
-            </button>
-            <button class="icon-button profile-button" data-action="open-profile" type="button" aria-label="مشخصات من" title="مشخصات من">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.6 20c.5-3.8 3.4-5.5 7.4-5.5s6.9 1.7 7.4 5.5"/></svg>
-            </button>
-            <button id="appMenuButton" class="icon-button menu-button" data-action="open-drawer" type="button" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></svg>
-            </button>
-          </div>
         </div>
       </header>
 
-      <main id="diary">
+      <main id="diary" aria-labelledby="selectedDate" hidden>
         <section class="day-overview" aria-label="خلاصه دریافت روزانه">
           <div class="section-header date-switcher">
             <div class="date-labels" aria-live="polite">
-              <h2 id="selectedDate">امروز</h2>
+              <h2 id="selectedDate" tabindex="-1">امروز</h2>
               <span id="dateCaption"></span>
             </div>
             <div class="date-actions">
@@ -146,6 +117,10 @@
             </button>
           </div>
           <div id="mealList" class="meal-list"></div>
+          <button type="button" id="assistantReviewDay" class="secondary-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9Z"/></svg>
+            بررسی این روز با دستیار
+          </button>
         </section>
 
         <section class="exercise-section" aria-labelledby="exerciseTitle">
@@ -164,81 +139,212 @@
           <div id="exerciseEntries" class="exercise-entries"></div>
         </section>
       </main>
+      <main id="assistant" class="assistant-page" aria-labelledby="assistantTitle">
+        <header class="assistant-header">
+          <h2 id="assistantTitle" tabindex="-1"><img src="./icon.svg?v=2026-1213-18" width="36" height="36" alt="">دستیار کرفسک</h2>
+          <button type="button" class="assistant-history-button" id="assistantHistoryButton" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6M12 7v5l3 2"/></svg>گفتگوها
+          </button>
+          <button type="button" class="icon-button" id="assistantNew" aria-label="گفتگوی جدید" title="گفتگوی جدید">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M17 4l3 3M9 15l4-1 8-8a2.1 2.1 0 0 0-3-3l-8 8-1 4Z"/></svg>
+          </button>
+        </header>
+        <div class="assistant-thread" id="assistantThread">
+          <div class="assistant-empty" id="assistantEmpty">
+            <button type="button" class="assistant-summary" id="assistantSummary">
+              <span class="assistant-summary-top">
+                <span><strong id="assistantCalories"></strong> <span id="assistantCalorieLabel">کالری باقی‌مانده</span></span>
+                <span class="assistant-diary-link">دفتر امروز<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></span>
+              </span>
+              <span class="assistant-macros">
+                <span data-nutrient="protein">پروتئین<b></b><i></i></span>
+                <span data-nutrient="carbs">کربوهیدرات<b></b><i></i></span>
+                <span data-nutrient="fat">چربی<b></b><i></i></span>
+              </span>
+            </button>
+            <div class="assistant-welcome">
+              <div id="assistantVoiceHome" class="assistant-voice-home">
+                <svg class="voice-wave" viewBox="0 0 400 90" aria-hidden="true">
+                  <path id="voiceBars" d="M4 44v2m10-6v10m10-16v22m10-18v14m10-26v38m10-30v22m10-40v58m10-46v34m10-22v10m10-15v20m10-13v6"/>
+                  <use href="#voiceBars" transform="translate(400 0) scale(-1 1)"/>
+                </svg>
+                <button type="button" id="assistantRecord" aria-describedby="assistantAudioNotice" aria-label="ضبط صدا">
+                  <svg class="mic-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></svg>
+                  <svg class="stop-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>
+                </button>
+              </div>
+              <h3 id="assistantGreeting">برای صحبت ضربه بزن</h3>
+              <p id="assistantHint">غذات رو ثبت کن یا دربارهٔ تغذیه‌ات بپرس</p>
+            </div>
+            <div class="assistant-prompts" aria-label="شروع گفتگو">
+              <button type="button" data-prompt="review">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v15a3 3 0 0 0 3 3h15M8 15v-4m5 4V5m5 10V8"/></svg>
+                بررسی امروز
+              </button>
+              <button type="button" data-prompt="meal">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm6 9h8M12 12C9 10 8 6 12 3c4 3 3 7 0 9Zm-2-2c-2-3-4-3-7-3 0 2 1 4 3 5m8-2c2-3 4-3 7-3 0 2-1 4-3 5"/></svg>
+                وعدهٔ بعدی
+              </button>
+              <button type="button" data-prompt="recipe">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a5 5 0 1 1 1-10 6 6 0 0 1 10 0 5 5 0 1 1 1 10v7H6v-7Zm0 3h12m-6-4v-3m-3 3-1-2m7 2 1-2"/></svg>
+                دستور پخت
+              </button>
+            </div>
+          </div>
+          <div class="assistant-messages" id="assistantMessages" role="log" aria-label="گفتگو با دستیار"></div>
+        </div>
+        <div class="assistant-composer">
+          <button type="button" id="assistantSetup" data-action="open-ai-settings" hidden>برای شروع، کلید AvalAI را وارد کن</button>
+          <div class="assistant-feedback">
+            <p id="assistantStatus" role="status" hidden></p>
+            <time id="assistantTimer" dir="ltr" hidden></time>
+            <button type="button" id="assistantCancelRecording" class="secondary-button" hidden>لغو ضبط</button>
+            <button type="button" id="assistantRetry" class="secondary-button" hidden>تلاش دوباره</button>
+          </div>
+          <form id="assistantForm">
+            <div class="assistant-text">
+              <textarea id="assistantMessage" rows="1" maxlength="1600" dir="auto" aria-label="پیام به دستیار" placeholder="پیامت رو بنویس…"></textarea>
+              <button type="submit" class="icon-button" id="assistantSend" aria-label="ارسال">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+              </button>
+            </div>
+            <div id="assistantVoiceDock"></div>
+          </form>
+          <p id="assistantAudioNotice">پیام، صدا و اطلاعات روزهای موردنیاز برای AvalAI ارسال می‌شود.</p>
+        </div>
+      </main>
+      <main id="reports" class="reports-page" aria-labelledby="reportsTitle" hidden>
+        <div class="report-card calorie-report">
+          <header class="report-page-heading">
+            <div>
+              <h2 id="reportsTitle" tabindex="-1">گزارش‌ها</h2>
+              <p id="reportRange"></p>
+            </div>
+            <div class="report-period" role="group" aria-label="بازهٔ گزارش">
+              <button type="button" data-period="7">۷ روز</button>
+              <button type="button" data-period="30">۳۰ روز</button>
+            </div>
+          </header>
+          <div class="report-metrics" role="group" aria-label="شاخص گزارش"></div>
+          <div class="report-content"></div>
+        </div>
+      </main>
+      <main id="settings" class="settings-page" aria-labelledby="settingsTitle" hidden>
+        <h2 id="settingsTitle" tabindex="-1">تنظیمات</h2>
+        <section class="settings-section" aria-labelledby="settingsGoalsTitle">
+          <h3 class="settings-section-title" id="settingsGoalsTitle">هدف‌ها</h3>
+          <div class="settings-actions">
+            <button class="settings-action" type="button" data-action="open-profile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-7.2a6 6 0 1 1 6 0c-.75.55-1 1.2-1 2.2h-4c0-1-.25-1.65-1-2.2Z"/><path d="m19 3 .6 1.8 1.9.7-1.9.7L19 8l-.6-1.8-1.9-.7 1.9-.7L19 3Z"/></svg>
+              <span class="settings-action-copy"><strong>مشخصات من</strong><small>ثبت مشخصات برای برآورد کالری روزانه</small></span>
+            </button>
+            <button class="settings-action" type="button" data-action="open-goal-settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+              <span class="settings-action-copy"><strong>تنظیم هدف</strong><small>تنظیم خودکار و دستی هدف روزانه</small></span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section" aria-labelledby="settingsAssistantTitle">
+          <h3 class="settings-section-title" id="settingsAssistantTitle">دستیار</h3>
+          <div class="settings-actions">
+            <button class="settings-action" type="button" data-action="open-ai-settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg>
+              <span class="settings-action-copy"><strong>تنظیمات هوش مصنوعی</strong><small>مدیریت کلید AvalAI</small></span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section theme-section" aria-labelledby="settingsAppearanceTitle">
+          <h3 class="settings-section-title" id="settingsAppearanceTitle">ظاهر برنامه</h3>
+          <div class="settings-actions">
+            <div class="palette-selector">
+              <div class="palette-caption"><strong>تم رنگی</strong><span id="themePaletteLabel"></span></div>
+              <div id="paletteChoices" role="group" aria-label="تم رنگی"></div>
+            </div>
+            <button id="themeToggleButton" class="settings-action theme-action" type="button" data-action="toggle-theme" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+              <span class="settings-action-copy"><strong id="themeActionLabel">حالت تیره</strong><small id="themeActionDescription">خاموش</small></span>
+              <span class="theme-switch" aria-hidden="true"><span></span></span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section" aria-labelledby="settingsShareTitle">
+          <h3 class="settings-section-title" id="settingsShareTitle">برنامه</h3>
+          <div class="settings-actions">
+            <button class="settings-action" type="button" data-action="share-app">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
+              <span class="settings-action-copy"><strong>اشتراک‌گذاری کرفسک</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
+            </button>
+            <button id="installButton" class="settings-action" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+              <span class="settings-action-copy"><strong>نصب برنامه</strong></span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section" aria-labelledby="settingsDataTitle">
+          <h3 class="settings-section-title" id="settingsDataTitle">اطلاعات</h3>
+          <div class="settings-actions">
+            <a class="settings-action" href="#reports" data-app-link>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/></svg>
+              <span class="settings-action-copy"><strong>گزارش کالری</strong><small>کالری و درشت‌مغذی‌ها در ۷ یا ۳۰ روز اخیر</small></span>
+            </a>
+            <button class="settings-action" type="button" data-action="backup-data">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
+              <span class="settings-action-copy backup-action-copy">
+                <strong>گرفتن فایل پشتیبان</strong>
+                <span class="backup-age" id="backupAge" aria-live="polite">هنوز ثبت نشده</span>
+                <small>غذاهای یک ماه اخیر، مشخصات، هدف‌ها و فهرست‌ها</small>
+              </span>
+            </button>
+            <button class="settings-action" type="button" data-action="restore-data">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
+              <span class="settings-action-copy"><strong>بازیابی از فایل</strong><small>اطلاعات پشتیبان جایگزین می‌شود</small></span>
+            </button>
+            <button class="settings-action danger-action" type="button" data-action="delete-all-data">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+              <span class="settings-action-copy"><strong>حذف همه اطلاعات</strong><small>غذاها، گفتگوها، هدف‌ها و فهرست‌های شخصی</small></span>
+            </button>
+          </div>
+        </section>
+        <input id="restoreFileInput" type="file" accept=".json,application/json" hidden />
+      </main>
       <footer class="app-version">کرفسک <span>نسخهٔ <span id="appVersion"></span></span></footer>
+      <nav class="bottom-navigation" aria-label="بخش‌های برنامه">
+        <div class="bottom-navigation-inner">
+          <a href="#assistant" class="assistant-link" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5l1-4a7 7 0 0 1-2-5c0-4 3.6-7 8-7s8 3 8 7-3.6 7-8 7h-1l-3 2Z"/><path d="M8.5 10h7m-7 3h4"/></svg>
+            <span>دستیار</span>
+          </a>
+          <a href="#diary" class="journal-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h3"/></svg>
+            <span>دفتر روزانه</span>
+          </a>
+          <a href="#reports">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 16v-3m4 3V8m4 8v-6"/></svg>
+            <span>گزارش‌ها</span>
+          </a>
+          <a href="#settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m5 0h4M4 12h3m5 0h8M4 18h10m5 0h1"/><circle cx="13.5" cy="6" r="2.5"/><circle cx="9.5" cy="12" r="2.5"/><circle cx="16.5" cy="18" r="2.5"/></svg>
+            <span>تنظیمات</span>
+          </a>
+        </div>
+      </nav>
     </div>
 
-    <button id="drawerBackdrop" class="drawer-backdrop" tabindex="-1" type="button" aria-label="بستن منو" hidden></button>
-    <aside id="appDrawer" class="app-drawer" role="dialog" aria-modal="true" aria-label="منوی کرفسک" aria-hidden="true" hidden>
-      <div class="drawer-header">
-        <span class="brand"><img src="./icon.svg?v=2026-1213-18" width="40" height="40" alt="" />کرفسک</span>
-        <button class="close-button" type="button" data-action="close-drawer" aria-label="بستن منو">×</button>
-      </div>
-      <section class="drawer-section" aria-labelledby="drawerGoalsTitle">
-        <h3 class="drawer-section-title" id="drawerGoalsTitle">هدف‌ها</h3>
-        <div class="drawer-actions">
-          <button class="drawer-action" type="button" data-action="open-profile">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-5-7.2a6 6 0 1 1 6 0c-.75.55-1 1.2-1 2.2h-4c0-1-.25-1.65-1-2.2Z"/><path d="m19 3 .6 1.8 1.9.7-1.9.7L19 8l-.6-1.8-1.9-.7 1.9-.7L19 3Z"/></svg>
-            <span class="drawer-action-copy"><strong>مشخصات من</strong><small>ثبت مشخصات برای برآورد کالری روزانه</small></span>
-          </button>
-          <button class="drawer-action" type="button" data-action="open-goal-settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-            <span class="drawer-action-copy"><strong>تنظیم هدف</strong><small>تنظیم خودکار و دستی هدف روزانه</small></span>
-          </button>
-        </div>
-      </section>
-      <section class="drawer-section theme-section" aria-labelledby="drawerAppearanceTitle">
-        <h3 class="drawer-section-title" id="drawerAppearanceTitle">ظاهر برنامه</h3>
-        <div class="drawer-actions">
-          <div class="palette-selector">
-            <div class="palette-caption"><strong>تم رنگی</strong><span id="themePaletteLabel"></span></div>
-            <div id="paletteChoices" role="group" aria-label="تم رنگی"></div>
-          </div>
-          <button id="themeToggleButton" class="drawer-action theme-action" type="button" data-action="toggle-theme" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
-            <span class="drawer-action-copy"><strong id="themeActionLabel">حالت تیره</strong><small id="themeActionDescription">خاموش</small></span>
-            <span class="theme-switch" aria-hidden="true"><span></span></span>
-          </button>
-        </div>
-      </section>
-      <section class="drawer-section" aria-labelledby="drawerShareTitle">
-        <h3 class="drawer-section-title" id="drawerShareTitle">اشتراک‌گذاری</h3>
-        <div class="drawer-actions">
-          <button class="drawer-action" type="button" data-action="share-app">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>
-            <span class="drawer-action-copy"><strong>اشتراک‌گذاری کرفسک</strong><small>ارسال معرفی کوتاه و لینک برنامه</small></span>
-          </button>
-        </div>
-      </section>
-      <section class="drawer-section" aria-labelledby="drawerDataTitle">
-        <h3 class="drawer-section-title" id="drawerDataTitle">اطلاعات</h3>
-        <div class="drawer-actions">
-          <button class="drawer-action" type="button" data-action="open-calorie-report">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/></svg>
-            <span class="drawer-action-copy"><strong>گزارش کالری</strong><small>کالری و درشت‌مغذی‌ها در ۷ یا ۳۰ روز اخیر</small></span>
-          </button>
-          <button class="drawer-action" type="button" data-action="backup-data">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4"/></svg>
-            <span class="drawer-action-copy backup-action-copy">
-              <strong>گرفتن فایل پشتیبان</strong>
-              <span class="backup-age" id="backupAge" aria-live="polite">هنوز ثبت نشده</span>
-              <small>غذاهای یک ماه اخیر، مشخصات، هدف‌ها و فهرست‌ها</small>
-            </span>
-          </button>
-          <button class="drawer-action" type="button" data-action="restore-data">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 14v6h14v-6"/></svg>
-            <span class="drawer-action-copy"><strong>بازیابی از فایل</strong><small>اطلاعات پشتیبان جایگزین می‌شود</small></span>
-          </button>
-          <button class="drawer-action danger-action" type="button" data-action="delete-all-data">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
-            <span class="drawer-action-copy"><strong>حذف همه اطلاعات</strong><small>غذاها، هدف‌ها و فهرست‌های شخصی</small></span>
-          </button>
-        </div>
-      </section>
-      <input id="restoreFileInput" type="file" accept=".json,application/json" hidden />
-    </aside>
-
     <dialog id="foodDialog" class="food-dialog" aria-label="افزودن غذا"></dialog>
+    <template id="assistantSettingsTemplate">
+      <form class="custom-form assistant-key-form" id="assistantKeyForm">
+        <p>کلید و تاریخچهٔ گفتگوها در همین مرورگر ذخیره می‌شوند. برای پاسخ‌گویی، پیام، صدا، پیام‌های اخیر همین گفتگو و در صورت نیاز غذاها و هدف‌های روزهای مربوط از مسیر کرفسک به AvalAI فرستاده می‌شوند.</p>
+        <label for="assistantApiKey">کلید AvalAI</label>
+        <input id="assistantApiKey" name="apiKey" type="password" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="512" required>
+        <a href="https://chat.avalai.ir/platform/api-keys" target="_blank" rel="noopener noreferrer">گرفتن کلید AvalAI</a>
+        <div class="assistant-key-actions">
+          <button type="submit" class="primary-button">ذخیرهٔ کلید</button>
+          <button type="button" class="secondary-button" id="removeAssistantKey" hidden>حذف کلید</button>
+        </div>
+      </form>
+    </template>
     <script src="./exercise-catalog.js?v=2026-1214-05" defer></script>
-    <script src="./app.js?v=2026-1214-05" defer></script>
+    <script src="./app.js?v=2026-1215-10" defer></script>
+    <script src="./assistant.js?v=2026-1215-10" defer></script>
   </body>
 </html>

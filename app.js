@@ -1,8 +1,10 @@
 "use strict";
 
 const STORAGE_KEY = "karafs-food-log-v1";
+const ASSISTANT_KEY_STORAGE = "karafsak-avalai-key";
+const ASSISTANT_CHATS_STORAGE = "karafsak-chats-v1";
 const LAST_BACKUP_STORAGE_KEY = "karafsak-last-backup-at";
-const APP_VERSION = "۳.۱.۰";
+const APP_VERSION = "۴.۰.۱";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -136,9 +138,9 @@ function customUsageCounts(foods, usage, entriesByDay = {}) {
   return Object.fromEntries(counts);
 }
 
-function loadState() {
+function loadState(serialized) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const saved = JSON.parse((serialized === undefined ? localStorage.getItem(STORAGE_KEY) : serialized) || "null");
     if (!saved || typeof saved !== "object") return freshState();
     const loaded = {
       ...freshState(),
@@ -175,17 +177,19 @@ let activeTab = "all";
 let pickerReturnState = null;
 let activeProgressMetric = "calories";
 const activeMealMetrics = Object.fromEntries(meals.map(meal => [meal.id, "calories"]));
+let activeAppPage = "";
+let activeReportPeriod = 30;
+let activeReportMetric = "calories";
 let selectedFood = null;
 let editingEntryId = null;
 let editingEntryDate = null;
 let deferredInstallPrompt = null;
 const dialog = document.getElementById("foodDialog");
-const drawer = document.getElementById("appDrawer");
-const drawerBackdrop = document.getElementById("drawerBackdrop");
+const appTabs = [...document.querySelectorAll(".bottom-navigation a")];
+const reportsPage = document.getElementById("reports");
 const restoreFileInput = document.getElementById("restoreFileInput");
 const backupAge = document.getElementById("backupAge");
 let lastBackupAt = 0;
-let drawerCloseTimer = 0;
 let swipeGesture = null;
 let suppressEntryClickUntil = 0;
 let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
@@ -202,10 +206,7 @@ function applyTheme(theme, persistPreference = false) {
   updateThemeColor();
   const toggle = document.getElementById("themeToggleButton");
   toggle?.setAttribute("aria-pressed", String(activeTheme === "dark"));
-  const shortcut = document.querySelector(".mode-button");
   const description = document.getElementById("themeActionDescription");
-  shortcut.title = activeTheme === "dark" ? "حالت روشن" : "حالت تیره";
-  shortcut.setAttribute("aria-label", shortcut.title);
   if (description) description.textContent = activeTheme === "dark" ? "روشن" : "خاموش";
   if (persistPreference) {
     try { localStorage.setItem(THEME_STORAGE_KEY, activeTheme); } catch (_) {}
@@ -262,7 +263,8 @@ function normalizeDigits(value, numericInput = false) {
 }
 
 function normalizeInputValue(input) {
-  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) || input.type === "file") return;
+  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) ||
+      input.type === "file" || input.type === "password" || input.id === "assistantMessage") return;
   const value = normalizeDigits(input.value, input.hasAttribute("data-numeric-input"));
   if (value === input.value) return;
   const start = input.selectionStart;
@@ -282,19 +284,24 @@ function persist() {
 }
 
 function clearAllData() {
-  if (!window.confirm("تمام ثبت‌های غذا، مشخصات، هدف‌ها، غذاهای پرتکرار و غذاهای شخصی ذخیره‌شده در این مرورگر حذف شوند؟ این کار واگرد ندارد.")) return;
+  if (!window.confirm("تمام ثبت‌های غذا، فعالیت‌ها، مشخصات، هدف‌ها، فهرست‌های شخصی، گفتگوها و کلیدهای دستیار در این مرورگر حذف شوند؟ این کار واگرد ندارد.")) return;
   try {
+    localStorage.removeItem(ASSISTANT_CHATS_STORAGE);
+    localStorage.removeItem(ASSISTANT_KEY_STORAGE);
+    // Clear assistant settings from older versions as well.
+    localStorage.removeItem("karafsak-openai-key");
+    localStorage.removeItem("karafsak-ai-provider");
     localStorage.removeItem(STORAGE_KEY);
   } catch (_) {
     showToast("پاک‌کردن اطلاعات در این مرورگر ممکن نشد.");
     return;
   }
   Object.assign(state, freshState());
+  document.dispatchEvent(new Event("diary-reset"));
   selectedDate = localDateKey(new Date());
   activeProgressMetric = "calories";
   activeCategory = null;
   activeTab = "all";
-  setDrawerOpen(false);
   renderDashboard();
   showToast("همه اطلاعات برنامه پاک شد.");
 }
@@ -307,8 +314,9 @@ function exercisesForSelectedDate() {
   return Array.isArray(state.exerciseLogs[selectedDate]) ? state.exerciseLogs[selectedDate] : [];
 }
 
-function exerciseCaloriesForSelectedDate() {
-  return exercisesForSelectedDate().reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0);
+function exerciseCaloriesForDate(date) {
+  const exercises = state.exerciseLogs[date];
+  return Array.isArray(exercises) ? exercises.reduce((sum, item) => sum + Math.max(0, Number(item.calories) || 0), 0) : 0;
 }
 
 function exerciseSubtitle(details) {
@@ -320,7 +328,7 @@ function exerciseSubtitle(details) {
 
 function renderExerciseSection() {
   const exercises = exercisesForSelectedDate();
-  document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForSelectedDate());
+  document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForDate(selectedDate));
   document.getElementById("exerciseEntries").innerHTML = exercises.map(item => `
     <div class="exercise-entry-shell">
       <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
@@ -352,6 +360,12 @@ function baseMetricGoals() {
   };
 }
 
+function metricGoalsForDate(date) {
+  const goals = baseMetricGoals();
+  if (!state.diet || state.goalExcludesExercise) goals.calories += exerciseCaloriesForDate(date);
+  return goals;
+}
+
 function renderDashboard() {
   const date = dateFromKey(selectedDate);
   const today = localDateKey(new Date());
@@ -362,11 +376,8 @@ function renderDashboard() {
   document.getElementById("goToday").hidden = selectedDate === today;
 
   const totals = totalsForEntries(entriesForSelectedDate());
-  const exerciseCalories = exerciseCaloriesForSelectedDate();
   const metricNames = { calories: "کالری", protein: "پروتئین", carbs: "کربوهیدرات", fat: "چربی" };
-  const exerciseAdjustment = !state.diet || state.goalExcludesExercise ? exerciseCalories : 0;
-  const metricGoals = baseMetricGoals();
-  metricGoals.calories += exerciseAdjustment;
+  const metricGoals = metricGoalsForDate(selectedDate);
   const showingCalories = activeProgressMetric === "calories";
   const metricName = metricNames[activeProgressMetric] || metricNames.calories;
   const goal = metricGoals[activeProgressMetric] || metricGoals.calories;
@@ -388,7 +399,7 @@ function renderDashboard() {
   remainingValue.textContent = formatNumber(remaining);
   remainingValue.classList.toggle("long-number", remainingValue.textContent.length > 5);
   document.getElementById("consumedCalories").textContent = formatNumber(consumed);
-  document.getElementById("goalLabel").textContent = showingCalories && exerciseAdjustment > 0 ? "هدف با ورزش" : "هدف روزانه";
+  document.getElementById("goalLabel").textContent = showingCalories && metricGoals.calories > state.goal ? "هدف با ورزش" : "هدف روزانه";
   document.getElementById("goalCalories").textContent = formatNumber(goal);
   document.querySelectorAll(".macro-button").forEach(button => {
     const metric = button.dataset.metric;
@@ -417,7 +428,7 @@ function renderDashboard() {
         <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
         <button class="food-entry" type="button" data-action="edit-entry" data-id="${escapeHtml(item.id)}" title="ویرایش غذا">
           <span class="visually-hidden">ویرایش غذا</span>
-          <span class="entry-copy"><span class="entry-name">${escapeHtml(cleanFoodName(item.name))}</span><span class="entry-amount">${item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></span>
+          <span class="entry-copy"><span class="entry-name">${escapeHtml(cleanFoodName(item.name))}</span><span class="entry-amount">${item.estimatedNutrition ? `ثبت سریع تخمینی · ${formatNumber(item.grams)} گرم` : item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></span>
           <strong class="entry-kcal">${formatNumber(item.calories)} کالری</strong>
         </button>
       </div>`).join("");
@@ -437,6 +448,7 @@ function renderDashboard() {
       </article>`;
   }).join("");
   renderExerciseSection();
+  if (activeAppPage === "reports") renderCalorieReport();
 }
 
 async function initializeCatalog() {
@@ -538,11 +550,21 @@ function foodSearchDistance(query, words, limit) {
       if (candidate.length > query.length + limit) break;
       if (Math.abs(candidate.length - query.length) < best) {
         best = Math.min(best, editDistance(query, candidate));
-        if (best === 1) return best;
+        if (best === 0) return best;
       }
     }
   }
   return best;
+}
+
+function foodSearchName(food) {
+  let name = foodSearchNames.get(food);
+  if (!name || name.original !== food.name) {
+    const normalized = normalizeFoodSearch(food.name);
+    name = { original: food.name, normalized, compact: normalized.replaceAll(" ", ""), words: normalized.split(" ") };
+    foodSearchNames.set(food, name);
+  }
+  return name;
 }
 
 function searchFoods(foods, query, compareFoods, prioritizeExact) {
@@ -551,12 +573,7 @@ function searchFoods(foods, query, compareFoods, prioritizeExact) {
   const direct = [];
   const nearby = [];
   for (const food of foods) {
-    let searchName = foodSearchNames.get(food);
-    if (!searchName || searchName.original !== food.name) {
-      const normalized = normalizeFoodSearch(food.name);
-      searchName = { original: food.name, compact: normalized.replaceAll(" ", ""), words: normalized.split(" ") };
-      foodSearchNames.set(food, searchName);
-    }
+    const searchName = foodSearchName(food);
     if (searchName.compact.includes(compactQuery)) {
       direct.push({ food, exact: searchName.compact === compactQuery });
     } else if (limit && searchName.compact) {
@@ -735,6 +752,25 @@ function exerciseDateLabel() {
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(dateFromKey(selectedDate));
 }
 
+function searchExerciseCatalog(activities, query) {
+  const words = normalizeFoodSearch(query).split(" ").filter(Boolean);
+  if (!words.length) return [];
+  const compact = text => normalizeFoodSearch(text).replaceAll(" ", "");
+  const results = [];
+  for (const activity of activities) {
+    const title = compact(activity.title);
+    const aliases = compact(activity.aliases);
+    const rest = words.filter(word => !title.includes(word) && !aliases.includes(word));
+    const match = rest.length
+      ? activity.variants.find(option => rest.every(word => compact(option.label).includes(word)))
+      : null;
+    if (rest.length && !match) continue;
+    const rank = title === words.join("") ? 0 : title.startsWith(words[0]) ? 1 : 2;
+    results.push({ ...activity, match, rank });
+  }
+  return results.sort((first, second) => first.rank - second.rank);
+}
+
 function openExercisePicker(existing = null, draft = {}) {
   const activities = [...exerciseActivities.values()];
   const popular = ["17190", "12150", "02054", "01016", "18310", "15610", "02175", "05030"];
@@ -760,33 +796,19 @@ function openExercisePicker(existing = null, draft = {}) {
   const search = dialog.querySelector("#exerciseSearch");
   const category = dialog.querySelector("#exerciseCategory");
   const list = dialog.querySelector("#exerciseList");
-  const compact = text => normalizeFoodSearch(text).replaceAll(" ", "");
   function render() {
-    const words = normalizeFoodSearch(search.value).split(" ").filter(Boolean);
+    const query = normalizeFoodSearch(search.value);
     const sections = new Map();
-    if (!words.length && !category.value) {
-      sections.set("فعالیت‌های رایج", popular.map(id => exerciseActivities.get(id)));
-    }
-    const results = [];
-    for (const activity of activities) {
-      if (category.value && activity.category !== category.value) continue;
-      if (!words.length) {
+    const filtered = category.value ? activities.filter(activity => activity.category === category.value) : activities;
+    if (query) {
+      const results = searchExerciseCatalog(filtered, query);
+      if (results.length) sections.set(`نتایج جست‌وجو (${formatNumber(results.length)})`, results);
+    } else {
+      if (!category.value) sections.set("فعالیت‌های رایج", popular.map(id => exerciseActivities.get(id)));
+      for (const activity of filtered) {
         if (!sections.has(activity.category)) sections.set(activity.category, []);
         sections.get(activity.category).push(activity);
-        continue;
       }
-      const title = compact(activity.title);
-      const aliases = compact(activity.aliases);
-      const rest = words.filter(word => !title.includes(word) && !aliases.includes(word));
-      const match = rest.length
-        ? activity.variants.find(option => rest.every(word => compact(option.label).includes(word)))
-        : null;
-      if (rest.length && !match) continue;
-      const rank = title === words.join("") ? 0 : title.startsWith(words[0]) ? 1 : 2;
-      results.push({ ...activity, match, rank });
-    }
-    if (results.length) {
-      sections.set(`نتایج جست‌وجو (${formatNumber(results.length)})`, results.sort((a, b) => a.rank - b.rank));
     }
     list.innerHTML = [...sections].map(([heading, items]) => `
       <h3 class="nearby-food-heading">${heading}</h3>
@@ -1230,6 +1252,23 @@ function updatePortionPreview() {
   dialog.querySelector("#portionFat").textContent = `${formatNumber((Number(selectedFood.fat) || 0) * factor)} گرم`;
 }
 
+function foodEntryData(food, mealId, amount, unitMode) {
+  const grams = unitMode === "unit" ? amount * (Number(food.gramsPerUnit) || 1) : amount;
+  const factor = grams / 100;
+  return {
+    foodId: String(food.id),
+    name: food.name,
+    mealId,
+    amount,
+    unit: unitMode === "unit" ? food.unit : "گرم",
+    grams,
+    calories: Math.round(foodCalories(food) * factor),
+    protein: Math.round((Number(food.protein) || 0) * factor * 10) / 10,
+    carbs: Math.round((Number(food.carbs) || 0) * factor * 10) / 10,
+    fat: Math.round((Number(food.fat) || 0) * factor * 10) / 10,
+  };
+}
+
 function addSelectedFood() {
   if (!selectedFood) return;
   const amount = asNumber(dialog.querySelector("#portionAmount")?.value, 0);
@@ -1239,8 +1278,6 @@ function addSelectedFood() {
     return;
   }
   const unitMode = dialog.querySelector('input[name="portionUnit"]:checked')?.value || "g";
-  const grams = unitMode === "unit" ? amount * (Number(selectedFood.gramsPerUnit) || 1) : amount;
-  const factor = grams / 100;
   const entryDate = editingEntryId ? (editingEntryDate || selectedDate) : selectedDate;
   if (!Array.isArray(state.entries[entryDate])) state.entries[entryDate] = [];
   const entries = state.entries[entryDate];
@@ -1249,18 +1286,7 @@ function addSelectedFood() {
     showToast("ثبت غذا پیدا نشد.");
     return;
   }
-  const entryData = {
-    foodId: String(selectedFood.id),
-    name: selectedFood.name,
-    mealId: existingEntry?.mealId || activeMeal,
-    amount,
-    unit: unitMode === "unit" ? selectedFood.unit : "گرم",
-    grams,
-    calories: Math.round(foodCalories(selectedFood) * factor),
-    protein: Math.round((Number(selectedFood.protein) || 0) * factor * 10) / 10,
-    carbs: Math.round((Number(selectedFood.carbs) || 0) * factor * 10) / 10,
-    fat: Math.round((Number(selectedFood.fat) || 0) * factor * 10) / 10,
-  };
+  const entryData = foodEntryData(selectedFood, existingEntry?.mealId || activeMeal, amount, unitMode);
   if (existingEntry) {
     Object.assign(existingEntry, entryData, { updatedAt: new Date().toISOString() });
   } else {
@@ -1404,40 +1430,34 @@ function closeDialog() {
   pickerReturnState = null;
 }
 
-function setDrawerOpen(open) {
-  if (!drawer || !drawerBackdrop) return;
-  if (!open && (drawer.hidden || drawer.inert)) return;
-  const menuButton = document.getElementById("appMenuButton");
-  document.querySelector(".app-shell").inert = open;
-  window.clearTimeout(drawerCloseTimer);
-  if (open) {
-    updateBackupAge();
-    drawer.hidden = false;
-    drawerBackdrop.hidden = false;
-    drawer.inert = false;
-    drawer.setAttribute("aria-hidden", "false");
-    menuButton?.setAttribute("aria-expanded", "true");
-    document.body.style.overflow = "hidden";
-    drawer.scrollTop = 0;
-    window.requestAnimationFrame(() => {
-      if (drawer.inert) return;
-      drawer.classList.add("open");
-      drawerBackdrop.classList.add("visible");
-      drawer.querySelector('[data-action="close-drawer"]')?.focus({ preventScroll: true });
-    });
-    return;
+function showAppPage(hash, focus = false) {
+  const activeLink = appTabs.find(tab => tab.hash === hash) ?? appTabs[0];
+  const pageId = activeLink.hash.slice(1);
+  if (activeAppPage === pageId) return;
+  if (dialog.open) {
+    dialogPageScroll = 0;
+    closeDialog();
   }
-  drawer.classList.remove("open");
-  drawerBackdrop.classList.remove("visible");
-  menuButton?.focus({ preventScroll: true });
-  drawer.inert = true;
-  drawer.setAttribute("aria-hidden", "true");
-  menuButton?.setAttribute("aria-expanded", "false");
-  document.body.style.overflow = "";
-  drawerCloseTimer = window.setTimeout(() => {
-    drawer.hidden = true;
-    drawerBackdrop.hidden = true;
-  }, 240);
+  for (const tab of appTabs) {
+    const active = tab === activeLink;
+    document.getElementById(tab.hash.slice(1)).hidden = !active;
+    if (active) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  if (activeAppPage) window.scrollTo(0, 0);
+  activeAppPage = pageId;
+  if (pageId === "reports") renderCalorieReport();
+  if (pageId === "settings") updateBackupAge();
+  document.dispatchEvent(new Event("app-page-change"));
+  if (focus) {
+    const page = document.getElementById(pageId);
+    document.getElementById(page.getAttribute("aria-labelledby")).focus({ preventScroll: true });
+  }
+}
+
+function navigateAppPage(hash) {
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  showAppPage(hash, true);
 }
 
 function recentDateKeys(endKey) {
@@ -1609,57 +1629,32 @@ function bindReportDays(container, days, metric, target, unit, initialIndex) {
     selectedDate = days[index].key;
     activeProgressMetric = metric;
     renderDashboard();
-    dialogPageScroll = 0;
-    closeDialog();
+    navigateAppPage("#diary");
   });
   selectDay(index);
 }
 
-function openCalorieReport() {
+function renderCalorieReport() {
   const dateLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "short" });
   const weekday = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long" });
-  const history = recentDateKeys(localDateKey(new Date())).map(key => {
+  const days = recentDateKeys(localDateKey(new Date())).slice(-activeReportPeriod).map(key => {
     const entries = Array.isArray(state.entries[key]) ? state.entries[key] : [];
     const date = dateFromKey(key);
     return { key, label: dateLabel.format(date), weekday: weekday.format(date), entries, totals: totalsForEntries(entries) };
   });
-  let period = 30;
-  let metric = "calories";
-  showSheetStep("گزارش کالری", "", `
-    <div class="calorie-report">
-      <div class="report-metrics" role="group" aria-label="شاخص گزارش">
-        ${MEAL_MACRO_ORDER.map(key => `<button type="button" data-report-metric="${key}">${MEAL_MACROS[key].label}</button>`).join("")}
-      </div>
-      <div class="report-content"></div>
-    </div>`, `
-    <div class="report-period" role="group" aria-label="بازهٔ گزارش">
-      <button type="button" data-period="7">۷ روز</button>
-      <button type="button" data-period="30">۳۰ روز</button>
-    </div>`);
-
-  const content = dialog.querySelector(".report-content");
-  const periods = dialog.querySelectorAll("[data-period]");
-  const metrics = dialog.querySelectorAll("[data-report-metric]");
-  function refreshReport() {
-    const days = history.slice(-period);
-    const previousKey = content.querySelector("#reportDate")?.dataset.key;
-    const selected = days.findIndex(day => day.key === previousKey);
-    const latest = days.findLastIndex(day => day.entries.length);
-    const initialIndex = selected >= 0 ? selected : latest;
-    dialog.querySelector(".sheet-title p").textContent = `${days[0].label} تا ${days.at(-1).label}`;
-    periods.forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.period) === period)));
-    metrics.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.reportMetric === metric)));
-    renderReportPeriod(content, days, metric, initialIndex < 0 ? days.length - 1 : initialIndex);
-  }
-  periods.forEach(button => button.addEventListener("click", () => {
-    period = Number(button.dataset.period);
-    refreshReport();
-  }));
-  metrics.forEach(button => button.addEventListener("click", () => {
-    metric = button.dataset.reportMetric;
-    refreshReport();
-  }));
-  refreshReport();
+  const content = reportsPage.querySelector(".report-content");
+  const previousKey = content.querySelector("#reportDate")?.dataset.key;
+  const selected = days.findIndex(day => day.key === previousKey);
+  const latest = days.findLastIndex(day => day.entries.length);
+  const initialIndex = selected >= 0 ? selected : latest;
+  document.getElementById("reportRange").textContent = `${days[0].label} تا ${days.at(-1).label}`;
+  reportsPage.querySelectorAll("[data-period]").forEach(button => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.period) === activeReportPeriod));
+  });
+  reportsPage.querySelectorAll("[data-report-metric]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.reportMetric === activeReportMetric));
+  });
+  renderReportPeriod(content, days, activeReportMetric, initialIndex < 0 ? days.length - 1 : initialIndex);
 }
 
 function updateBackupAge() {
@@ -1729,7 +1724,6 @@ async function shareApp() {
   const message = "کرفسک؛ ابزار سادهٔ ثبت غذا و پیگیری کالری، پروتئین، کربوهیدرات و چربی روزانه، بدون نیاز به حساب کاربری.";
   const shareData = { title: "کرفسک", text: message, url };
   const clipboardText = `${message}\n${url}`;
-  setDrawerOpen(false);
   if (navigator.share) {
     try {
       await navigator.share(shareData);
@@ -1795,6 +1789,7 @@ function restoreBackup(payload) {
       carbs: Math.max(0, asNumber(entry.carbs)),
       fat: Math.max(0, asNumber(entry.fat)),
       quickCalories: entry.quickCalories === true,
+      estimatedNutrition: entry.quickCalories === true && entry.estimatedNutrition === true,
       createdAt: typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString(),
     };
   }).filter(Boolean);
@@ -1839,6 +1834,7 @@ function restoreBackup(payload) {
   const foodNotice = entriesByDay ? "غذاهای ۳۰ روز منتهی به تاریخ پشتیبان" : "غذاهای امروز";
   const message = `پشتیبان ${validBackupDate ? backupEndKey : "نامشخص"} بازیابی می‌شود. ${foodNotice}، پرتکرارها و غذاهای شخصی فعلی جایگزین می‌شوند؛ ${exerciseNotice} ${goalNotice} ثبت‌های خارج از این بازه حفظ می‌شوند. ادامه می‌دهید؟`;
   if (!window.confirm(message)) return false;
+  document.dispatchEvent(new Event("diary-reset"));
   if (entriesByDay) {
     for (const date of backupDates) state.entries[date] = entriesByDay[date];
   } else {
@@ -1871,7 +1867,6 @@ function restoreBackup(payload) {
   selectedDate = restoreDate;
   persist();
   renderDashboard();
-  setDrawerOpen(false);
   showToast("پشتیبان بازیابی شد.");
   return true;
 }
@@ -1996,19 +1991,20 @@ document.addEventListener("pointercancel", event => {
 });
 
 document.addEventListener("click", async event => {
+  const tab = event.target.closest(".bottom-navigation a, [data-app-link]");
+  if (tab && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    navigateAppPage(tab.hash);
+    return;
+  }
   const target = event.target.closest("[data-action]");
   if (!target) return;
   const action = target.dataset.action;
 
-  if (action === "open-drawer") setDrawerOpen(true);
-  if (action === "close-drawer") setDrawerOpen(false);
   if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
   if (action === "set-palette") applyPalette(target.dataset.palette, true);
   if (action === "quick-add") openQuickCalorie(true);
-  if (action === "open-goal-settings") {
-    setDrawerOpen(false);
-    openGoalSettings();
-  }
+  if (action === "open-goal-settings") openGoalSettings();
   if (action === "switch-goal-tab") {
     target.closest('[role="tablist"]').querySelectorAll('[role="tab"]').forEach(tab => {
       const selected = tab === target;
@@ -2018,14 +2014,7 @@ document.addEventListener("click", async event => {
       document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
     });
   }
-  if (action === "open-profile") {
-    setDrawerOpen(false);
-    openProfile(target.hasAttribute("data-return-to-goals"));
-  }
-  if (action === "open-calorie-report") {
-    setDrawerOpen(false);
-    openCalorieReport();
-  }
+  if (action === "open-profile") openProfile(target.hasAttribute("data-return-to-goals"));
   if (action === "backup-data") downloadBackup();
   if (action === "restore-data") restoreFileInput?.click();
   if (action === "delete-all-data") clearAllData();
@@ -2135,9 +2124,7 @@ restoreFileInput?.addEventListener("change", async event => {
   }
 });
 
-drawerBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && drawer && !drawer.hidden) setDrawerOpen(false);
   if (event.target.matches?.(".food-tab[role=tab]") && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
     event.preventDefault();
     const tabs = Array.from(event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
@@ -2361,13 +2348,25 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1214-05").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1215-10").catch(() => {}));
 }
 
+reportsPage.querySelector(".report-metrics").innerHTML = MEAL_MACRO_ORDER.map(key =>
+  `<button type="button" data-report-metric="${key}">${MEAL_MACROS[key].label}</button>`).join("");
+reportsPage.addEventListener("click", event => {
+  const button = event.target.closest("[data-period], [data-report-metric]");
+  if (!button) return;
+  if (button.dataset.period) activeReportPeriod = Number(button.dataset.period);
+  else activeReportMetric = button.dataset.reportMetric;
+  renderCalorieReport();
+});
+window.addEventListener("hashchange", () => showAppPage(location.hash));
+window.addEventListener("popstate", () => showAppPage(location.hash));
 applyPalette(activePalette);
 applyTheme(activeTheme);
 document.getElementById("appVersion").textContent = APP_VERSION;
 renderDashboard();
+showAppPage(location.hash);
 catalogReadyPromise = initializeCatalog();
 catalogReadyPromise.then(() => {
   if (dialog.open && dialog.querySelector("#catalogContent")) renderCatalogContent();
