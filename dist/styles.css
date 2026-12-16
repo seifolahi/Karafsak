@@ -425,11 +425,39 @@ svg:not(.botanical, .gauge, .flame) {
 .exercise-icon { color: var(--activity); background: color-mix(in srgb, var(--activity) 12%, var(--surface)); width: 50px; height: 50px; border-radius: 16px; }
 .exercise-icon svg { width: 28px; height: 28px; }
 .exercise-summary strong { color: var(--ink); font-size: 14px; }
-.food-entries, .exercise-entries { padding: 0 20px; }
-.food-entry-shell, .exercise-entry-shell { position: relative; overflow: hidden; border-top: 1px solid var(--line); background: var(--danger-bg); }
-.swipe-delete-hint { position: absolute; inset: 0; display: flex; align-items: center; padding-inline: 12px; color: var(--danger); font-size: 13px; font-weight: 700; }
-.swipe-right .swipe-delete-hint { justify-content: flex-end; }
+.food-entries, .exercise-entries { padding: 0 12px; }
+.food-entry-shell, .exercise-entry-shell {
+  --delete-width: 72px;
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  border-top: 1px solid var(--line);
+  color: var(--danger);
+  background: var(--danger-bg);
+  transition: background-color .12s, color .12s;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.swipe-delete {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--delete-width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  outline-offset: -3px;
+}
+.swipe-delete svg { width: 18px; height: 18px; }
+.swipe-right .swipe-delete { left: 0; right: auto; }
+.swipe-ready { background: var(--danger); color: var(--danger-bg); }
 .food-entry, .exercise-entry {
+  --swipe-x: 0px;
+  --snap: .18s cubic-bezier(.2, .8, .3, 1);
   position: relative;
   width: 100%;
   min-height: 61px;
@@ -438,21 +466,26 @@ svg:not(.botanical, .gauge, .flame) {
   align-items: center;
   gap: 9px;
   padding-block: 9px;
+  /* Keep both ends of the row readable while making room for the delete button. */
+  padding-right: calc(8px + clamp(0px, var(--swipe-x), var(--delete-width)));
+  padding-left: calc(8px + clamp(0px, 0px - var(--swipe-x), var(--delete-width)));
   background: var(--surface);
+  color: var(--ink);
   text-align: right;
   font-size: 13px;
   touch-action: pan-y pinch-zoom;
-  transition: transform .16s ease, background .18s;
+  transform: translateX(var(--swipe-x));
+  transition: transform var(--snap), padding var(--snap), background .18s;
   outline-offset: -3px;
 }
 .exercise-entry { grid-template-columns: auto minmax(0, 1fr) auto; }
 .exercise-entry-icon { color: var(--activity); }
 .remove-entry { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; color: var(--danger); font-size: 13px; font-weight: 700; justify-self: center; }
 .remove-entry svg { width: 17px; height: 17px; }
-.swiping { transition: none; }
+.swiping :is(.food-entry, .exercise-entry) { transition: none; will-change: transform; }
 .entry-copy { min-width: 0; }
 .entry-name, .exercise-entry-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.entry-amount { display: block; font-size: 12px; margin-top: 3px; color: var(--muted); }
+.entry-amount { display: block; font-size: 12px; margin-top: 3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry-kcal, .exercise-entry-calories { font-weight: 600; color: var(--primary); white-space: nowrap; }
 .app-version { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 30px 0 22px; color: var(--muted); font-size: 11px; }
 .app-version > span { display: inline-flex; gap: 4px; align-items: center; }
@@ -1169,6 +1202,15 @@ html.dialog-scroll-lock body {
 .assistant-prompts button:nth-child(3) svg { color: var(--activity); }
 .assistant-messages { display: flex; flex-direction: column; gap: 18px; }
 .assistant-messages:not(:empty) { padding-block: 12px; }
+#assistantFinish {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 10px;
+  color: var(--primary);
+  background: var(--tint);
+}
+#assistantFinish svg { width: 18px; height: 18px; }
 .assistant-bubble {
   align-self: flex-end;
   max-width: min(94%, 600px);
@@ -1189,10 +1231,32 @@ html.dialog-scroll-lock body {
   padding-block: 11px;
 }
 .assistant-records { display: grid; gap: 8px; margin-block: 8px; padding: 0; list-style: none; }
-.assistant-records li { padding: 9px 12px; border-radius: 12px; background: var(--soft); }
-.assistant-records li p { color: var(--muted); font-size: 13px; }
-.assistant-records li button { margin-top: 3px; color: var(--primary); }
-.assistant-record-undone :is(strong, p) { color: var(--muted); text-decoration: line-through; }
+.assistant-records li, .assistant-food-record { border-radius: 12px; background: var(--soft); }
+.assistant-records li:has(> p), .assistant-food-record { padding: 9px 12px; }
+.assistant-records li p, .assistant-food-record span { color: var(--muted); font-size: 13px; }
+.assistant-records li .secondary-button { margin-top: 3px; color: var(--primary); }
+.assistant-bubble:has(.assistant-food-record) { min-width: min(94%, 320px); }
+.assistant-food-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  text-align: start;
+  line-height: 1.7;
+}
+.assistant-food-record span { grid-column: 1; }
+.assistant-food-record b { grid-area: 1 / 2 / 3; color: var(--primary); font-size: 13px; }
+.assistant-food-record:enabled::after {
+  content: "";
+  grid-area: 1 / 3 / 3;
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(45deg);
+}
+.assistant-record-undone :is(strong, p, span, b) { color: var(--muted); text-decoration: line-through; }
 .assistant-composer { padding-block: 12px; }
 #assistantSetup {
   background: var(--primary);

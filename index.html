@@ -11,7 +11,7 @@
     <link rel="icon" href="./icon.svg?v=2026-1213-18" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./app-icon.png?v=2026-1213-18" />
     <title>کرفسک</title>
-    <link rel="stylesheet" href="./styles.css?v=2026-1215-09" />
+    <link rel="stylesheet" href="./styles.css?v=2026-1216-03" />
   </head>
   <body>
     <div class="app-shell">
@@ -192,6 +192,10 @@
             </div>
           </div>
           <div class="assistant-messages" id="assistantMessages" role="log" aria-label="گفتگو با دستیار"></div>
+          <button type="button" class="secondary-button" id="assistantFinish" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
+            پایان گفتگو
+          </button>
         </div>
         <div class="assistant-composer">
           <button type="button" id="assistantSetup" data-action="open-ai-settings" hidden>برای شروع، کلید AvalAI را وارد کن</button>
@@ -344,7 +348,7 @@
       </form>
     </template>
     <script src="./exercise-catalog.js?v=2026-1214-05" defer></script>
-    <script src="./app.js?v=2026-1215-10" defer></script>
-    <script src="./assistant.js?v=2026-1215-10" defer></script>
+    <script src="./app.js?v=2026-1216-04" defer></script>
+    <script src="./assistant.js?v=2026-1216-02" defer></script>
   </body>
 </html>

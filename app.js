@@ -4,7 +4,7 @@ const STORAGE_KEY = "karafs-food-log-v1";
 const ASSISTANT_KEY_STORAGE = "karafsak-avalai-key";
 const ASSISTANT_CHATS_STORAGE = "karafsak-chats-v1";
 const LAST_BACKUP_STORAGE_KEY = "karafsak-last-backup-at";
-const APP_VERSION = "۴.۰.۱";
+const APP_VERSION = "۴.۱.۳";
 
 // Remove the speech model saved by earlier versions from this browser.
 try {
@@ -191,7 +191,8 @@ const restoreFileInput = document.getElementById("restoreFileInput");
 const backupAge = document.getElementById("backupAge");
 let lastBackupAt = 0;
 let swipeGesture = null;
-let suppressEntryClickUntil = 0;
+let openSwipe = null;
+let ignoreSwipeClick = false;
 let activeTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 let activePalette = AVAILABLE_PALETTES.has(document.documentElement.dataset.palette) ? document.documentElement.dataset.palette : "sage";
 
@@ -326,12 +327,20 @@ function exerciseSubtitle(details) {
   return `<span class="entry-amount">${formatNumber(details.minutes)} دقیقه${variant.label ? " · " + variant.label : ""}</span>`;
 }
 
+function swipeDeleteButton(item, action) {
+  return `<button type="button" class="swipe-delete" data-action="${action}" data-id="${escapeHtml(item.id)}"
+    aria-label="حذف ${escapeHtml(item.name ?? item.title)}" inert>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+    حذف
+  </button>`;
+}
+
 function renderExerciseSection() {
   const exercises = exercisesForSelectedDate();
   document.getElementById("exerciseTotal").textContent = formatNumber(exerciseCaloriesForDate(selectedDate));
   document.getElementById("exerciseEntries").innerHTML = exercises.map(item => `
     <div class="exercise-entry-shell">
-      <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
+      ${swipeDeleteButton(item, "remove-exercise")}
       <button class="exercise-entry" type="button" data-action="edit-exercise" data-id="${escapeHtml(item.id)}" title="ویرایش فعالیت">
         <span class="visually-hidden">ویرایش فعالیت</span>
         <span class="exercise-entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12h5l4-9 4 18 3-9h4"/></svg></span>
@@ -367,6 +376,7 @@ function metricGoalsForDate(date) {
 }
 
 function renderDashboard() {
+  dismissEntrySwipe();
   const date = dateFromKey(selectedDate);
   const today = localDateKey(new Date());
   const day = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long" }).format(date);
@@ -425,7 +435,7 @@ function renderDashboard() {
       : `${formatNumber(minCalories)} تا ${formatNumber(maxCalories)}`;
     const rows = items.map(item => `
       <div class="food-entry-shell">
-        <span class="swipe-delete-hint" aria-hidden="true">حذف</span>
+        ${swipeDeleteButton(item, "remove-entry")}
         <button class="food-entry" type="button" data-action="edit-entry" data-id="${escapeHtml(item.id)}" title="ویرایش غذا">
           <span class="visually-hidden">ویرایش غذا</span>
           <span class="entry-copy"><span class="entry-name">${escapeHtml(cleanFoodName(item.name))}</span><span class="entry-amount">${item.estimatedNutrition ? `ثبت سریع تخمینی · ${formatNumber(item.grams)} گرم` : item.quickCalories ? "ثبت سریع" : `${formatNumber(item.amount)} ${escapeHtml(item.unit)}`}</span></span>
@@ -1938,57 +1948,115 @@ function showToast(message, action = null) {
   window.setTimeout(() => toast.remove(), action ? 5000 : 2400);
 }
 
+function positionSwipe({ row, shell }, offset) {
+  if (offset) shell.classList.toggle("swipe-right", offset > 0);
+  row.style.setProperty("--swipe-x", offset ? offset + "px" : "");
+}
+
+function settleEntrySwipe(gesture, offset = 0) {
+  gesture.shell.classList.remove("swiping", "swipe-ready");
+  gesture.button.inert = !offset;
+  positionSwipe(gesture, offset);
+  openSwipe = offset ? gesture : null;
+}
+
+function dismissEntrySwipe() {
+  const gesture = swipeGesture ?? openSwipe;
+  if (swipeGesture) ignoreSwipeClick = true;
+  swipeGesture = null;
+  if (gesture) settleEntrySwipe(gesture);
+}
+
 document.addEventListener("pointerdown", event => {
-  const row = event.target.closest?.(".food-entry[data-action='edit-entry'], .exercise-entry[data-action='edit-exercise']");
-  if (!row || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-  swipeGesture = { row, id: row.dataset.id, action: row.dataset.action, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deltaX: 0, horizontal: false, vertical: false };
+  if (!event.isPrimary) return dismissEntrySwipe();
+  ignoreSwipeClick = false;
+  if (event.button !== 0 || event.target.closest?.(".swipe-delete")) return;
+  const row = event.target.closest?.(".food-entry, .exercise-entry");
+  if (openSwipe && openSwipe.row !== row) dismissEntrySwipe();
+  if (!row) return;
+
+  // Measure once, including any in-flight snap animation, so a second drag starts under the finger.
+  const shell = row.parentElement;
+  const button = shell.querySelector(".swipe-delete");
+  const rect = row.getBoundingClientRect();
+  const startOffset = rect.left - shell.getBoundingClientRect().left;
+  const reveal = button.offsetWidth;
+  const wasOpen = Boolean(openSwipe);
+  openSwipe = null;
+  swipeGesture = {
+    row, shell, button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+    startOffset, wasOpen, reveal, horizontal: false,
+    deleteAt: wasOpen ? reveal + 36 : Math.min(112, Math.max(reveal + 16, rect.width * 0.26)),
+  };
+  shell.classList.add("swiping");
+  positionSwipe(swipeGesture, startOffset);
   try { row.setPointerCapture(event.pointerId); } catch (_) {}
 }, { passive: true });
 
-document.addEventListener("pointermove", event => {
-  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
-  const gesture = swipeGesture;
-  const deltaX = event.clientX - gesture.startX;
-  const deltaY = event.clientY - gesture.startY;
-  if (!gesture.horizontal && !gesture.vertical && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
-    if (Math.abs(deltaX) > Math.abs(deltaY) * 1.2) gesture.horizontal = true;
-    else if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2) gesture.vertical = true;
+function swipeOffset(gesture, clientX) {
+  const offset = gesture.startOffset + clientX - gesture.startX;
+  // Dragging a revealed row back past its origin only closes it.
+  return gesture.wasOpen && offset * gesture.startOffset < 0 ? 0 : offset;
+}
+
+function lockHorizontalSwipe(gesture, point) {
+  if (gesture.horizontal) return true;
+  const dx = Math.abs(point.clientX - gesture.startX);
+  const dy = Math.abs(point.clientY - gesture.startY);
+  // Let a small initial vertical wobble settle before committing to a scroll.
+  if (dy >= dx && dy >= 14) {
+    dismissEntrySwipe();
+    return false;
   }
-  if (!gesture.horizontal) return;
-  if (event.cancelable) event.preventDefault();
-  gesture.deltaX = deltaX;
-  gesture.row.classList.add("swiping");
-  const shell = gesture.row.parentElement;
-  shell?.classList.add("swipe-delete-visible");
-  shell?.classList.toggle("swipe-left", deltaX < 0);
-  shell?.classList.toggle("swipe-right", deltaX > 0);
-  const limit = Math.max(88, Math.min(150, gesture.row.offsetWidth * 0.65));
-  gesture.row.style.transform = `translateX(${Math.max(-limit, Math.min(limit, deltaX))}px)`;
-}, { passive: false });
+  if (dx < 6 || dx <= dy) return false;
+  gesture.horizontal = true;
+  gesture.button.inert = true;
+  return true;
+}
+
+// Pointer capture alone cannot stop native scrolling from cancelling the drag.
+// Block scrolling from the first cancelable touchmove once the drag is horizontal.
+for (const id of ["mealList", "exerciseEntries"]) {
+  document.getElementById(id).addEventListener("touchmove", event => {
+    const gesture = swipeGesture;
+    if (!gesture || !event.cancelable || event.touches.length !== 1 || !gesture.row.contains(event.target)) return;
+    if (lockHorizontalSwipe(gesture, event.touches[0])) event.preventDefault();
+  }, { passive: false });
+}
+
+document.addEventListener("pointermove", event => {
+  const gesture = swipeGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId || !lockHorizontalSwipe(gesture, event)) return;
+  const offset = swipeOffset(gesture, event.clientX);
+  gesture.shell.classList.toggle("swipe-ready", Math.abs(offset) >= gesture.deleteAt);
+  positionSwipe(gesture, offset);
+}, { passive: true });
 
 document.addEventListener("pointerup", event => {
-  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
   const gesture = swipeGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
   swipeGesture = null;
-  gesture.row.classList.remove("swiping");
-  gesture.row.parentElement?.classList.remove("swipe-delete-visible", "swipe-left", "swipe-right");
-  gesture.row.style.transform = "";
-  if (!gesture.horizontal) return;
-  suppressEntryClickUntil = Date.now() + 450;
-  const threshold = Math.min(120, Math.max(88, gesture.row.offsetWidth * 0.28));
-  if (Math.abs(gesture.deltaX) >= threshold) {
-    if (gesture.action === "edit-entry") removeEntry(gesture.id);
-    if (gesture.action === "edit-exercise") removeExerciseEntry(gesture.id);
+  ignoreSwipeClick = gesture.horizontal || gesture.wasOpen;
+  if (!gesture.horizontal) return settleEntrySwipe(gesture);
+
+  const offset = swipeOffset(gesture, event.clientX);
+  if (Math.abs(offset) >= gesture.deleteAt) {
+    if (gesture.row.dataset.action === "edit-exercise") removeExerciseEntry(gesture.row.dataset.id);
+    else removeEntry(gesture.row.dataset.id);
+    return;
   }
+  const revealAt = gesture.reveal * (gesture.wasOpen ? 0.65 : 0.35);
+  settleEntrySwipe(gesture, Math.abs(offset) >= revealAt ? Math.sign(offset) * gesture.reveal : 0);
 });
 
 document.addEventListener("pointercancel", event => {
-  if (!swipeGesture || event.pointerId !== swipeGesture.pointerId) return;
-  swipeGesture.row.classList.remove("swiping");
-  swipeGesture.row.parentElement?.classList.remove("swipe-delete-visible", "swipe-left", "swipe-right");
-  swipeGesture.row.style.transform = "";
-  swipeGesture = null;
+  if (event.pointerId === swipeGesture?.pointerId) dismissEntrySwipe();
 });
+document.addEventListener("lostpointercapture", event => {
+  if (event.target === swipeGesture?.row && event.pointerId === swipeGesture.pointerId) dismissEntrySwipe();
+});
+document.addEventListener("app-page-change", dismissEntrySwipe);
+window.addEventListener("blur", dismissEntrySwipe);
 
 document.addEventListener("click", async event => {
   const tab = event.target.closest(".bottom-navigation a, [data-app-link]");
@@ -1999,6 +2067,8 @@ document.addEventListener("click", async event => {
   }
   const target = event.target.closest("[data-action]");
   if (!target) return;
+  // Ignore only the synthetic click following this drag. A fresh press or keyboard activation works immediately.
+  if (ignoreSwipeClick && event.detail && target.matches(".food-entry, .exercise-entry, .swipe-delete")) return;
   const action = target.dataset.action;
 
   if (action === "toggle-theme") applyTheme(activeTheme === "dark" ? "light" : "dark", true);
@@ -2036,17 +2106,13 @@ document.addEventListener("click", async event => {
     renderCatalogContent();
     showToast("غذای شخصی حذف شد؛ ثبت‌های قبلی حفظ شدند.");
   }
-  if (action === "edit-entry") {
-    if (Date.now() < suppressEntryClickUntil) return;
-    openEditEntry(target.dataset.id);
-  }
+  if (action === "edit-entry") openEditEntry(target.dataset.id);
   if (action === "edit-exercise") {
-    if (Date.now() < suppressEntryClickUntil) return;
     const exercise = exercisesForSelectedDate().find(item => String(item.id) === String(target.dataset.id));
     if (exercise) openExerciseForm(exercise);
   }
   if (action === "remove-entry" || action === "remove-exercise") {
-    closeDialog();
+    if (dialog.open) closeDialog();
     if (action === "remove-entry") removeEntry(target.dataset.id);
     else removeExerciseEntry(target.dataset.id);
   }
@@ -2125,6 +2191,7 @@ restoreFileInput?.addEventListener("change", async event => {
 });
 
 document.addEventListener("keydown", event => {
+  if (event.key === "Escape") dismissEntrySwipe();
   if (event.target.matches?.(".food-tab[role=tab]") && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
     event.preventDefault();
     const tabs = Array.from(event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
@@ -2348,7 +2415,7 @@ document.getElementById("installButton").addEventListener("click", async () => {
 });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1215-10").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=2026-1216-04").catch(() => {}));
 }
 
 reportsPage.querySelector(".report-metrics").innerHTML = MEAL_MACRO_ORDER.map(key =>
